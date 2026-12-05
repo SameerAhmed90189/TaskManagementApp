@@ -1,0 +1,1494 @@
+<title>Last 48 Hours</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Stencil+Display:wght@700;800&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: full-bleed first-person view; survival readouts pinned to the corners like a field notebook */
+:root {
+  --night: #0a0a09;
+  --panel: rgba(12, 11, 10, 0.76);
+  --rule: rgba(242, 169, 0, 0.28);
+  --bone: #e8e2d4;
+  --dust: #958f82;
+  --hazard: #f2a900;
+  --blood: #d0402f;
+  --cold: #86bde3;
+  --sap: #93c47d;
+  --f-stencil: 'Big Shoulders Stencil Display', Impact, 'Arial Narrow', sans-serif;
+  --f-mono: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: dark;
+}
+html, body { height: 100%; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--night); color: var(--bone); font: 12px/1.45 var(--f-mono); overflow: hidden; }
+#game { position: relative; height: 100%; overflow: hidden; user-select: none; -webkit-user-select: none; }
+#screen { position: absolute; inset: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; image-rendering: crisp-edges; cursor: crosshair; }
+
+.panel { position: absolute; background: var(--panel); border: 1px solid var(--rule); padding: 8px 10px; }
+.k { color: var(--dust); text-transform: uppercase; letter-spacing: 0.09em; font-size: 10.5px; }
+.v { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.cold { color: var(--cold); }
+.hot { color: #f08a4b; }
+.bad { color: var(--blood); }
+.good { color: var(--sap); }
+
+#clock { top: 12px; left: 16px; min-width: 178px; }
+#clock .day { font: 700 14px var(--f-stencil); letter-spacing: 0.16em; color: var(--hazard); }
+#clock .time { font: 800 42px/1 var(--f-stencil); letter-spacing: 0.03em; font-variant-numeric: tabular-nums; }
+#clock .count { margin-top: 4px; font-variant-numeric: tabular-nums; }
+#clock .speed { color: var(--dust); font-size: 11px; }
+#wait { margin-top: 4px; color: var(--hazard); font-weight: 600; }
+
+#env { top: 12px; right: 16px; width: 196px; display: grid; gap: 3px; }
+#vitals { left: 16px; bottom: 12px; width: 230px; display: grid; gap: 6px; }
+.bar { display: grid; grid-template-columns: 58px 1fr 28px; align-items: center; gap: 8px; }
+.track { height: 7px; background: rgba(255, 255, 255, 0.08); }
+.track i { display: block; height: 100%; width: 50%; background: var(--bone); transition: width 0.3s; }
+.bar.hp i { background: var(--blood); }
+.bar.food i { background: var(--hazard); }
+.bar.water i { background: #5aa7d6; }
+.bar.warm i { background: #e0703a; }
+.bar.low .k { color: var(--blood); }
+
+#gear { right: 16px; bottom: 12px; width: 250px; display: grid; gap: 3px; }
+#gear .wn { font: 700 18px var(--f-stencil); letter-spacing: 0.12em; text-transform: uppercase; text-align: right; }
+#gear .ammo { font: 800 36px/1 var(--f-stencil); text-align: right; font-variant-numeric: tabular-nums; }
+#gear .ammo small { font: 400 12px var(--f-mono); color: var(--dust); }
+
+#pack { right: 16px; top: 50%; transform: translateY(-50%); width: 196px; display: grid; gap: 2px; }
+#pack .row.zero { opacity: 0.38; }
+kbd { font: 600 10px var(--f-mono); color: var(--hazard); border: 1px solid var(--rule); padding: 0 4px; border-radius: 2px; }
+
+#cross { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; background: var(--bone); opacity: 0.75; pointer-events: none; }
+#hint { position: absolute; left: 50%; top: calc(50% + 26px); transform: translateX(-50%); background: var(--panel); border: 1px solid var(--rule); padding: 5px 10px; white-space: nowrap; pointer-events: none; max-width: calc(100% - 32px); overflow: hidden; text-overflow: ellipsis; }
+#toasts { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); width: min(470px, calc(100% - 460px)); min-width: 240px; display: grid; gap: 6px; pointer-events: none; }
+.toast { background: var(--panel); border: 1px solid var(--rule); border-left: 3px solid var(--hazard); padding: 7px 11px; transition: opacity 0.5s; }
+.toast.bad { border-left-color: var(--blood); color: var(--bone); }
+.toast.good { border-left-color: var(--sap); }
+.toast.radio { border-left-color: var(--cold); }
+.toast .src { display: block; font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--dust); }
+
+#vignette, #frost { position: absolute; inset: 0; pointer-events: none; opacity: 0; }
+#vignette { background: radial-gradient(ellipse at center, transparent 40%, rgba(170, 20, 10, 0.8)); }
+#frost { background: radial-gradient(ellipse at center, transparent 50%, rgba(150, 200, 240, 0.5)); }
+
+.overlay { position: absolute; inset: 0; display: grid; place-items: center; padding: 16px; background: rgba(5, 5, 4, 0.78); overflow-y: auto; }
+.sheet { background: #12110f; border: 1px solid var(--rule); width: min(780px, 100%); padding: 26px 28px; display: grid; gap: 16px; }
+.sheet h1 { margin: 0; font: 800 clamp(44px, 8vw, 76px)/0.9 var(--f-stencil); letter-spacing: 0.02em; color: var(--hazard); text-transform: uppercase; text-wrap: balance; }
+.sheet h2 { margin: 0; font: 800 34px/1 var(--f-stencil); letter-spacing: 0.04em; text-transform: uppercase; text-wrap: balance; }
+.sheet p { margin: 0; max-width: 64ch; color: #cfc8b9; }
+.lede { font-size: 13px; }
+.keys { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 22px; }
+.keys div { display: flex; justify-content: space-between; gap: 10px; border-bottom: 1px dashed rgba(242, 169, 0, 0.14); padding-block: 3px; }
+.keys span { color: var(--dust); }
+.opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.opt { display: flex; gap: 6px; align-items: center; border: 1px solid var(--rule); padding: 6px 10px; cursor: pointer; }
+.opt:has(input:checked) { border-color: var(--hazard); background: rgba(242, 169, 0, 0.08); }
+.opt input { accent-color: var(--hazard); margin: 0; }
+.acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.btn { font: 800 16px var(--f-stencil); letter-spacing: 0.14em; text-transform: uppercase; background: var(--hazard); color: #191300; border: 0; padding: 10px 20px; cursor: pointer; }
+.btn.ghost { background: transparent; color: var(--hazard); border: 1px solid var(--hazard); }
+.btn:disabled { opacity: 0.35; cursor: not-allowed; }
+.btn:focus-visible, .sbtn:focus-visible, .opt:focus-within { outline: 2px solid var(--bone); outline-offset: 2px; }
+.small { font-size: 11px; color: var(--dust); }
+
+/* town */
+.town { width: min(900px, 100%); }
+.town-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 10px; border-bottom: 1px solid var(--rule); padding-bottom: 12px; }
+.town-head .money { font: 800 34px/1 var(--f-stencil); color: var(--sap); font-variant-numeric: tabular-nums; }
+.town-body { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 18px; }
+.stores { display: grid; gap: 6px; align-content: start; }
+.sbtn { text-align: left; background: transparent; color: var(--bone); border: 1px solid var(--rule); padding: 9px 11px; cursor: pointer; font: inherit; }
+.sbtn b { display: block; font: 700 17px var(--f-stencil); letter-spacing: 0.08em; text-transform: uppercase; }
+.sbtn.on { border-color: var(--hazard); background: rgba(242, 169, 0, 0.08); }
+.items { overflow-x: auto; }
+.items table { width: 100%; border-collapse: collapse; }
+.items th { text-align: left; font-weight: 400; color: var(--dust); text-transform: uppercase; font-size: 10px; letter-spacing: 0.1em; padding: 4px 6px; border-bottom: 1px solid var(--rule); }
+.items td { padding: 7px 6px; border-bottom: 1px solid rgba(255, 255, 255, 0.06); vertical-align: middle; }
+.items td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.items .nm { font-weight: 600; }
+.items .ds { color: var(--dust); font-size: 11px; }
+.buy { font: 600 11px var(--f-mono); background: transparent; color: var(--hazard); border: 1px solid var(--hazard); padding: 3px 8px; cursor: pointer; }
+.buy:disabled { color: var(--dust); border-color: rgba(255, 255, 255, 0.15); cursor: not-allowed; }
+.closed { padding: 28px; border: 1px dashed var(--rule); color: var(--dust); }
+
+/* phone */
+.phone { width: min(340px, 100%); background: #0d0f12; border: 1px solid #2a2f36; border-radius: 26px; padding: 18px 16px 20px; display: grid; gap: 12px; box-shadow: 0 0 0 6px #050607; }
+.phone .status { display: flex; justify-content: space-between; font-size: 11px; color: var(--dust); }
+.phone h3 { margin: 0; font: 700 20px var(--f-stencil); letter-spacing: 0.12em; text-transform: uppercase; color: var(--cold); }
+.feed { display: grid; gap: 8px; max-height: 46vh; overflow-y: auto; padding-right: 4px; }
+.msg { background: #161a20; border-radius: 10px; padding: 8px 10px; }
+.msg .when { display: block; font-size: 10px; color: var(--dust); margin-bottom: 2px; }
+.msg.urgent { background: #2a1512; }
+
+@media (max-width: 900px) {
+  #pack { display: none; }
+  #toasts { width: calc(100% - 32px); top: auto; bottom: 150px; }
+}
+@media (max-width: 640px) {
+  #clock .time { font-size: 30px; }
+  #env { width: 150px; font-size: 11px; }
+  #vitals { width: 170px; }
+  #gear { width: 190px; }
+  #gear .row { flex-wrap: wrap; }
+  #gear .ammo { font-size: 26px; }
+  .keys { grid-template-columns: 1fr; }
+  .town-body { grid-template-columns: 1fr; }
+  .sheet { padding: 18px; }
+}
+@media (prefers-reduced-motion: reduce) { .toast, .track i { transition: none; } }
+</style>
+
+<div id="game">
+  <canvas id="screen" aria-label="First-person view"></canvas>
+  <div id="frost"></div>
+  <div id="vignette"></div>
+  <div id="cross"></div>
+  <div id="hint" hidden></div>
+  <div id="toasts" aria-live="polite"></div>
+
+  <section id="clock" class="panel" aria-label="Clock">
+    <div class="day" id="h-day">DAY 1 · MON</div>
+    <div class="time" id="h-time">08:00</div>
+    <div class="count" id="h-count">Outbreak in 48h 00m</div>
+    <div class="speed" id="h-speed">1 h = 10 min</div>
+    <div id="wait" hidden>WAITING · Z to stop</div>
+  </section>
+
+  <section id="env" class="panel" aria-label="House">
+    <div class="row"><span class="k">Outside</span><span class="v" id="e-out">—</span></div>
+    <div class="row"><span class="k">House</span><span class="v" id="e-in">—</span></div>
+    <div class="row"><span class="k">Fireplace</span><span class="v" id="e-fire">—</span></div>
+    <div class="row"><span class="k">Heater</span><span class="v" id="e-heat">—</span></div>
+    <div class="row"><span class="k">Power</span><span class="v" id="e-power">—</span></div>
+    <div class="row"><span class="k">Openings</span><span class="v" id="e-open">—</span></div>
+  </section>
+
+  <section id="vitals" class="panel" aria-label="Vitals">
+    <div class="bar hp"><span class="k">Health</span><div class="track"><i id="b-hp"></i></div><span class="v" id="n-hp">100</span></div>
+    <div class="bar food"><span class="k">Food</span><div class="track"><i id="b-food"></i></div><span class="v" id="n-food">0</span></div>
+    <div class="bar water"><span class="k">Water</span><div class="track"><i id="b-water"></i></div><span class="v" id="n-water">0</span></div>
+    <div class="bar warm"><span class="k">Warmth</span><div class="track"><i id="b-warm"></i></div><span class="v" id="n-warm">0</span></div>
+  </section>
+
+  <section id="gear" class="panel" aria-label="Gear">
+    <div class="wn" id="g-wn">Kitchen knife</div>
+    <div class="ammo" id="g-ammo">—</div>
+    <div class="row"><span class="k">Flashlight <kbd>F</kbd></span><span class="v" id="g-flash">none</span></div>
+    <div class="row"><span class="k">Phone <kbd>P</kbd></span><span class="v" id="g-phone">—</span></div>
+  </section>
+
+  <section id="pack" class="panel" aria-label="Supplies"></section>
+
+  <div id="title" class="overlay">
+    <div class="sheet">
+      <h1>Last 48 Hours</h1>
+      <p class="lede">The news says it's a flu. You know better. In 48 hours the power goes out and the infected reach Hollis County. You have $1,800, a car in the driveway and a brick house with a fireplace. Buy what you need, board up the house, keep it warm and lit, and hold out until the evacuation helicopters come.</p>
+      <div>
+        <div class="k" style="margin-bottom:6px">Clock speed</div>
+        <div class="opts" id="scale-opts"></div>
+      </div>
+      <div class="keys">
+        <div><span>Move · sprint</span><kbd>WASD · Shift</kbd></div>
+        <div><span>Look</span><kbd>Mouse / ← →</kbd></div>
+        <div><span>Attack</span><kbd>Click / Space</kbd></div>
+        <div><span>Reload · weapons</span><kbd>R · 1–5</kbd></div>
+        <div><span>Use (door, fire, heater, car)</span><kbd>E</kbd></div>
+        <div><span>Board up door or window</span><kbd>B</kbd></div>
+        <div><span>Flashlight · phone</span><kbd>F · P</kbd></div>
+        <div><span>Eat · drink · first aid</span><kbd>T · G · H</kbd></div>
+        <div><span>Charge phone with batteries</span><kbd>C</kbd></div>
+        <div><span>Wait (fast-forward)</span><kbd>Z</kbd></div>
+      </div>
+      <div class="acts">
+        <button class="btn" id="b-new" type="button">New game</button>
+        <button class="btn ghost" id="b-cont" type="button" hidden>Continue</button>
+      </div>
+      <p class="small">Best with keyboard and mouse. Click the view to capture the mouse; Esc releases it and pauses. Progress saves in this browser.</p>
+    </div>
+  </div>
+
+  <div id="pause" class="overlay" hidden>
+    <div class="sheet">
+      <h2>Paused</h2>
+      <div class="keys">
+        <div><span>Move · sprint</span><kbd>WASD · Shift</kbd></div>
+        <div><span>Look</span><kbd>Mouse / ← →</kbd></div>
+        <div><span>Attack · reload</span><kbd>Click · R</kbd></div>
+        <div><span>Use · board up</span><kbd>E · B</kbd></div>
+        <div><span>Flashlight · phone</span><kbd>F · P</kbd></div>
+        <div><span>Eat · drink · first aid</span><kbd>T · G · H</kbd></div>
+        <div><span>Charge phone</span><kbd>C</kbd></div>
+        <div><span>Wait</span><kbd>Z</kbd></div>
+      </div>
+      <div class="opts"><label class="opt"><input type="checkbox" id="o-sound" checked> Sound</label></div>
+      <div class="acts">
+        <button class="btn" id="b-resume" type="button">Resume</button>
+        <button class="btn ghost" id="b-restart" type="button">Restart</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="town" class="overlay" hidden>
+    <div class="sheet town">
+      <div class="town-head">
+        <div><div class="k">Town · <span id="t-clock">—</span></div><h2>Hollis Main Street</h2></div>
+        <div style="text-align:right"><div class="k">Cash</div><div class="money" id="t-money">$0</div></div>
+      </div>
+      <p class="small" id="t-note">Each store visit takes 30 minutes. The drive home takes 45. Prices climb and shelves empty as the outbreak gets closer.</p>
+      <div class="town-body">
+        <div class="stores" id="t-stores"></div>
+        <div class="items" id="t-items"></div>
+      </div>
+      <div class="acts"><button class="btn" id="b-home" type="button">Drive home · 45 min</button></div>
+    </div>
+  </div>
+
+  <div id="phone" class="overlay" hidden>
+    <div class="phone">
+      <div class="status"><span id="p-time">08:00</span><span id="p-batt">65%</span></div>
+      <h3>Emergency alerts</h3>
+      <div class="feed" id="p-feed"></div>
+      <div class="acts">
+        <button class="btn ghost" id="b-charge" type="button">Charge · 1 battery pack</button>
+        <button class="btn" id="b-evac" type="button" hidden>Request evac pickup</button>
+        <button class="btn ghost" id="b-pclose" type="button">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="end" class="overlay" hidden>
+    <div class="sheet">
+      <h1 id="end-title">Rescued</h1>
+      <p class="lede" id="end-text"></p>
+      <div class="keys" id="end-stats"></div>
+      <div class="acts"><button class="btn" id="b-again" type="button">Play again</button></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+'use strict';
+// ================= constants =================
+const TAU = Math.PI * 2;
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const wrapA = a => { a = (a + Math.PI) % TAU; if (a < 0) a += TAU; return a - Math.PI; };
+const HOUR = 3600, T_OB = 48 * HOUR, T_EVAC = 120 * HOUR;
+const SCALES = [
+  { label: '1 h = 10 min (standard)', short: '1 h = 10 min', gps: 6 },
+  { label: '1 h = 3 min', short: '1 h = 3 min', gps: 20 },
+  { label: '1 h = 1 min', short: '1 h = 1 min', gps: 60 },
+];
+const WAIT_GPS = 720; // 1 game hour per 5 real seconds
+const DAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
+
+const MW = 32, MH = 32;
+const EMPTY = 0, BRICK = 1, INTERIOR = 2, HEDGE = 3, WINDOW = 4, DOOR = 5, FIREPLACE = 6;
+const BOARD_HP = 45;
+const WINDOWS = [[11, 9], [19, 9], [22, 11], [9, 12], [9, 17], [11, 20], [19, 20]];
+const DOORS = [[13, 9, 'Back door'], [16, 20, 'Front door']];
+const FIRE_POS = [21.4, 17.5], HEATER_POS = [14.7, 15.6], CAR_POS = [16.5, 23.6];
+
+const MAP = new Uint8Array(MW * MH);
+(function buildMap() {
+  const set = (x, y, t) => { MAP[y * MW + x] = t; };
+  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) if (x === 0 || y === 0 || x === MW - 1 || y === MH - 1) set(x, y, HEDGE);
+  for (let x = 9; x <= 22; x++) { set(x, 9, BRICK); set(x, 20, BRICK); }
+  for (let y = 9; y <= 20; y++) { set(9, y, BRICK); set(22, y, BRICK); }
+  for (let x = 10; x <= 21; x++) if (![12, 15, 18].includes(x)) set(x, 14, INTERIOR);
+  for (let y = 10; y <= 13; y++) if (y !== 11) set(16, y, INTERIOR);
+  for (let y = 15; y <= 19; y++) if (y !== 17) set(13, y, INTERIOR);
+  for (const [x, y] of WINDOWS) set(x, y, WINDOW);
+  for (const [x, y] of DOORS) set(x, y, DOOR);
+  set(22, 17, FIREPLACE);
+  for (const [x, y] of [[4, 5], [6, 25], [27, 7], [25, 27], [4, 15], [28, 17], [3, 28], [27, 3], [12, 4], [21, 28]]) set(x, y, HEDGE);
+})();
+const mapAt = (x, y) => (x < 0 || y < 0 || x >= MW || y >= MH) ? HEDGE : MAP[y * MW + x];
+const isInterior = (cx, cy) => cx >= 10 && cx <= 21 && cy >= 10 && cy <= 19;
+
+// ================= items & weapons =================
+const WEAPONS = {
+  knife: { name: 'Kitchen knife', melee: true, dmg: 24, range: 1.25, cd: 0.45 },
+  bat: { name: 'Baseball bat', melee: true, dmg: 44, range: 1.6, cd: 0.7 },
+  pistol: { name: '9mm pistol', ammo: 'ammo9', mag: 12, dmg: 36, cd: 0.26, reload: 1.4, spread: 0.012, pellets: 1 },
+  shotgun: { name: 'Pump shotgun', ammo: 'shells', mag: 6, dmg: 19, cd: 0.9, reload: 2.6, spread: 0.085, pellets: 8 },
+  rifle: { name: 'Hunting rifle', ammo: 'ammo308', mag: 5, dmg: 130, cd: 1.1, reload: 2.2, spread: 0.003, pellets: 1 },
+};
+const WEAPON_KEYS = ['knife', 'bat', 'pistol', 'shotgun', 'rifle'];
+const ITEMS = {
+  bat: { name: 'Baseball bat', price: 35, stock: 3, unique: true, desc: 'Melee. Two or three hits drop the infected.' },
+  pistol: { name: '9mm pistol', price: 480, stock: 2, unique: true, desc: '12-round magazine. Uses 9mm.' },
+  shotgun: { name: 'Pump shotgun', price: 650, stock: 2, unique: true, desc: 'Brutal up close. Holds 6 shells.' },
+  rifle: { name: 'Hunting rifle', price: 880, stock: 1, unique: true, desc: 'One shot, one kill. Holds 5 rounds.' },
+  ammo9: { name: '9mm ammo ×50', price: 28, stock: 12, give: ['ammo9', 50], desc: 'For the pistol.' },
+  shells: { name: '12-gauge shells ×25', price: 34, stock: 10, give: ['shells', 25], desc: 'For the shotgun.' },
+  ammo308: { name: '.308 rounds ×20', price: 42, stock: 6, give: ['ammo308', 20], desc: 'For the hunting rifle.' },
+  water: { name: 'Water 1.5 L', price: 2, stock: 60, give: ['water', 1], desc: '+35 water.' },
+  canned: { name: 'Canned food', price: 4, stock: 50, give: ['canned', 1], desc: '+40 food.' },
+  medkit: { name: 'First aid kit', price: 25, stock: 8, give: ['medkit', 1], desc: '+45 health.' },
+  flashlight: { name: 'LED flashlight', price: 25, stock: 6, unique: true, desc: 'Runs on AA batteries.' },
+  batteries: { name: 'AA batteries ×4', price: 9, stock: 30, give: ['batteries', 1], desc: '6 h of flashlight, or +40% phone.' },
+  boards: { name: 'Barricade kit', price: 14, stock: 40, give: ['boards', 1], desc: 'One board and nails. Three per opening.' },
+  wood: { name: 'Firewood bundle', price: 12, stock: 30, give: ['wood', 1], desc: '3 h of fire in the fireplace.' },
+  heater: { name: 'Propane heater', price: 140, stock: 3, unique: true, desc: 'Heats the house without power.' },
+  propane: { name: 'Propane cylinder', price: 28, stock: 14, give: ['propane', 1], desc: '8 h of heater fuel.' },
+};
+const STORES = [
+  { id: 'arms', name: 'Ridgeline Arms', blurb: 'Guns and ammunition', items: ['bat', 'pistol', 'shotgun', 'rifle', 'ammo9', 'shells', 'ammo308'] },
+  { id: 'grocer', name: 'FreshMart', blurb: 'Food, water, first aid', items: ['water', 'canned', 'medkit'] },
+  { id: 'hardware', name: 'Hollis Hardware', blurb: 'Light, heat, lumber', items: ['flashlight', 'batteries', 'boards', 'wood', 'heater', 'propane'] },
+];
+const EVENTS = [
+  { h: 0, text: 'Health officials report a fast-spreading illness in Port Calder. Hollis County residents are told to stay calm.' },
+  { h: 4, text: 'Hospitals in three states are turning patients away. Stores report shortages of bottled water and batteries.' },
+  { h: 12, text: 'Infected patients are attacking hospital staff. Officials urge every household to prepare a week of supplies.' },
+  { h: 20, text: 'Panic buying across the county. Prices on food, fuel and ammunition are climbing by the hour.' },
+  { h: 30, text: 'A cold front arrives tonight. Expect lows near −15 °C later this week. Keep a heat source that works without power.' },
+  { h: 38, text: 'The infected break through windows and doors to reach people. Board up every opening.' },
+  { h: 44, text: 'All stores close within hours. Get home and stay home.' },
+  { h: 48, text: 'EMERGENCY: The grid is down across Hollis County. The infected are in the streets. Do not open your door.', urgent: true },
+  { h: 60, text: 'The infected grow more active after dark, and gather in large groups around midnight.' },
+  { h: 84, text: 'Military evacuation flights are being organised. Keep your phone charged to request a pickup.' },
+  { h: 120, text: 'EVAC: Helicopters are over Hollis County. Use your phone to request a pickup now.', urgent: true },
+];
+
+// ================= textures =================
+let seed = 1337;
+const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+function makeTex(draw, opts = {}) {
+  const w = opts.w || 64, h = opts.h || 64;
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d');
+  draw(g, w, h);
+  const d = new Uint32Array(g.getImageData(0, 0, w, h).data.buffer.slice(0));
+  for (let i = 0; i < d.length; i++) {
+    const a = d[i] >>> 24;
+    if (opts.sprite) d[i] = a < 128 ? 0 : (d[i] | 0xff000000);
+    else if (a < 16) d[i] = 0;
+    else if (a < 200) d[i] = (d[i] & 0xffffff) | (100 << 24);   // glass
+    else d[i] = d[i] | 0xff000000;
+  }
+  if (opts.emit) for (let i = 0; i < d.length; i++) {
+    const c2 = d[i]; if ((c2 >>> 24) === 0) continue;
+    if (opts.emit(c2 & 255, (c2 >> 8) & 255, (c2 >> 16) & 255, i % w, (i / w) | 0)) d[i] = (c2 & 0xffffff) | (254 << 24);
+  }
+  return { w, h, d };
+}
+function speckle(g, w, h, n, alpha) {
+  for (let i = 0; i < n; i++) { const v = rnd() < 0.5 ? 0 : 255; g.fillStyle = `rgba(${v},${v},${v},${alpha * rnd()})`; g.fillRect((rnd() * w) | 0, (rnd() * h) | 0, 1, 1); }
+}
+function drawBrick(g, w, h, base) {
+  g.fillStyle = '#4e463f'; g.fillRect(0, 0, w, h);
+  for (let row = 0; row < 8; row++) {
+    const off = (row % 2) * 8;
+    for (let col = -1; col < 5; col++) {
+      const v = rnd();
+      g.fillStyle = `rgb(${base[0] + v * 34 | 0},${base[1] + v * 16 | 0},${base[2] + v * 12 | 0})`;
+      g.fillRect(col * 16 + off + 1, row * 8 + 1, 14, 6);
+    }
+  }
+  speckle(g, w, h, 500, 0.18);
+}
+function drawWallpaper(g, w, h) {
+  g.fillStyle = '#857a5e'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#776c52'; for (let x = 0; x < w; x += 8) g.fillRect(x, 0, 3, 44);
+  g.fillStyle = '#9a8d6d'; for (let y = 4; y < 42; y += 8) for (let x = 5; x < w; x += 8) g.fillRect(x, y, 1, 1);
+  g.fillStyle = '#4f3a28'; g.fillRect(0, 44, w, 20);
+  g.fillStyle = '#3e2d1f'; g.fillRect(0, 42, w, 3); g.fillRect(0, 62, w, 2);
+  g.fillStyle = '#5b4430'; g.fillRect(4, 48, 24, 11); g.fillRect(36, 48, 24, 11);
+  speckle(g, w, h, 400, 0.12);
+}
+function drawBoards(g, n, y0 = 0, y1 = 64) {
+  const span = y1 - y0, ys = [0.22, 0.5, 0.78];
+  for (let i = 0; i < n; i++) {
+    const cy = y0 + span * ys[i], tilt = [3, -4, 2][i];
+    g.fillStyle = '#86653f';
+    g.beginPath(); g.moveTo(0, cy - 5 + tilt); g.lineTo(64, cy - 5 - tilt); g.lineTo(64, cy + 5 - tilt); g.lineTo(0, cy + 5 + tilt); g.closePath(); g.fill();
+    g.fillStyle = '#5e4529'; g.fillRect(0, (cy + 4 + tilt) | 0, 64, 1);
+    g.fillStyle = '#9b7a50'; for (let x = 4; x < 60; x += 9) g.fillRect(x, (cy - 1 + tilt * (1 - x / 32)) | 0, 5, 1);
+    g.fillStyle = '#1e1e1e'; g.fillRect(4, (cy + tilt) | 0, 2, 2); g.fillRect(58, (cy - tilt) | 0, 2, 2);
+  }
+}
+const TX = {};
+function buildTextures() {
+  TX.brick = makeTex((g, w, h) => drawBrick(g, w, h, [122, 54, 40]));
+  TX.interior = makeTex(drawWallpaper);
+  TX.hedge = makeTex((g, w, h) => {
+    g.fillStyle = '#16261a'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 160; i++) { const s = 3 + rnd() * 6; g.fillStyle = ['#203a25', '#2a4a2d', '#1a2e1e', '#33563a'][(rnd() * 4) | 0]; g.beginPath(); g.arc(rnd() * w, rnd() * h, s, 0, TAU); g.fill(); }
+    g.fillStyle = '#d6dde2'; for (let i = 0; i < 40; i++) { g.beginPath(); g.arc(rnd() * w, rnd() * 12, 2 + rnd() * 4, 0, TAU); g.fill(); }
+    for (let i = 0; i < 25; i++) { g.fillRect(rnd() * w, 12 + rnd() * 50, 2 + rnd() * 3, 1); }
+  });
+  TX.fire = [0, 1, 2].map(f => makeTex((g, w, h) => {
+    g.fillStyle = '#4b4743'; g.fillRect(0, 0, w, h);
+    for (let y = 0; y < 64; y += 10) for (let x = (y / 10 % 2) * 8 - 8; x < 64; x += 16) { const v = rnd() * 20 | 0; g.fillStyle = `rgb(${88 + v},${84 + v},${78 + v})`; g.fillRect(x + 1, y + 1, 14, 8); }
+    g.fillStyle = '#3b2a1e'; g.fillRect(0, 14, 64, 5); g.fillStyle = '#2a1d14'; g.fillRect(0, 19, 64, 2);
+    g.fillStyle = '#100c0a'; g.beginPath(); g.moveTo(14, 64); g.lineTo(14, 36); g.quadraticCurveTo(32, 24, 50, 36); g.lineTo(50, 64); g.closePath(); g.fill();
+    g.fillStyle = '#2e2b29'; g.fillRect(8, 60, 48, 4);
+    if (f > 0) {
+      g.fillStyle = '#3a2516'; g.fillRect(18, 54, 28, 5); g.fillRect(22, 50, 20, 4);
+      const flame = (cx, hgt, wd, col) => { g.fillStyle = col; g.beginPath(); g.moveTo(cx - wd, 54); g.quadraticCurveTo(cx - wd * 0.6, 54 - hgt * 0.5, cx + (f === 1 ? -2 : 2), 54 - hgt); g.quadraticCurveTo(cx + wd * 0.6, 54 - hgt * 0.5, cx + wd, 54); g.closePath(); g.fill(); };
+      flame(26, f === 1 ? 20 : 16, 7, '#d4461a'); flame(38, f === 1 ? 15 : 21, 7, '#d4461a');
+      flame(28, f === 1 ? 14 : 11, 5, '#ff8a1e'); flame(37, f === 1 ? 10 : 15, 5, '#ff8a1e');
+      flame(32, f === 1 ? 9 : 12, 4, '#ffd65a');
+      g.fillStyle = '#ff9a3a'; g.fillRect(20, 58, 24, 2);
+    }
+  }, { emit: (r, gg, b, x, y) => f > 0 && x >= 14 && x <= 50 && y >= 28 && y <= 61 && r > 150 && gg > 40 }));
+  TX.door = [0, 1, 2, 3].map(n => makeTex(g => {
+    g.fillStyle = '#2f2218'; g.fillRect(0, 0, 64, 64);
+    g.fillStyle = '#6b4a2e'; g.fillRect(5, 3, 54, 61);
+    g.fillStyle = '#573b24'; g.fillRect(11, 9, 18, 22); g.fillRect(35, 9, 18, 22); g.fillRect(11, 37, 18, 22); g.fillRect(35, 37, 18, 22);
+    g.fillStyle = '#7b583a'; g.fillRect(11, 9, 18, 1); g.fillRect(35, 9, 18, 1); g.fillRect(11, 37, 18, 1); g.fillRect(35, 37, 18, 1);
+    g.fillStyle = '#c9a24a'; g.fillRect(50, 33, 3, 3);
+    speckle(g, 64, 64, 200, 0.12);
+    drawBoards(g, n);
+  }));
+  TX.gap = [0, 1, 2, 3].map(n => makeTex(g => { g.fillStyle = '#2f2218'; g.fillRect(0, 0, 4, 64); g.fillRect(60, 0, 4, 64); drawBoards(g, n); }));
+  const windowTex = (inside, glass, boards) => makeTex((g, w, h) => {
+    if (inside) drawWallpaper(g, w, h); else drawBrick(g, w, h, [122, 54, 40]);
+    g.clearRect(6, 12, 52, 38);
+    if (glass) { g.fillStyle = 'rgba(150,185,205,0.45)'; g.fillRect(6, 12, 52, 38); }
+    else {
+      g.fillStyle = 'rgba(170,200,215,0.55)';
+      for (const [x, y, sx, sy] of [[6, 12, 1, 1], [58, 12, -1, 1], [6, 50, 1, -1], [58, 50, -1, -1]]) { g.beginPath(); g.moveTo(x, y); g.lineTo(x + sx * (6 + rnd() * 10), y); g.lineTo(x, y + sy * (5 + rnd() * 10)); g.closePath(); g.fill(); }
+    }
+    g.fillStyle = '#d9d4c7'; g.fillRect(4, 10, 56, 3); g.fillRect(4, 49, 56, 3); g.fillRect(4, 10, 3, 42); g.fillRect(57, 10, 3, 42);
+    g.fillRect(31, 12, 2, 38); g.fillRect(6, 30, 52, 2);
+    g.fillStyle = '#9d978b'; g.fillRect(2, 52, 60, 3);
+    g.save(); g.beginPath(); g.rect(0, 8, 64, 46); g.clip(); drawBoards(g, boards, 10, 52); g.restore();
+  });
+  TX.window = [0, 1].map(inside => [0, 1].map(glass => [0, 1, 2, 3].map(b => windowTex(inside, glass, b))));
+  TX.floor = makeTex((g, w, h) => {
+    for (let y = 0; y < 64; y += 8) { const v = rnd() * 18 | 0; g.fillStyle = `rgb(${96 + v},${68 + v},${44 + v})`; g.fillRect(0, y, 64, 8); g.fillStyle = '#3d2a1b'; g.fillRect(0, y, 64, 1); g.fillRect(((rnd() * 60) | 0), y, 1, 8); }
+    speckle(g, w, h, 500, 0.12);
+  });
+  TX.grass = makeTex((g, w, h) => {
+    g.fillStyle = '#39432f'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 900; i++) { const v = rnd(); g.fillStyle = v < 0.5 ? '#2c3525' : v < 0.8 ? '#4a523a' : '#5c5a45'; g.fillRect(rnd() * w | 0, rnd() * h | 0, 1, 2); }
+    g.fillStyle = '#cfd6da'; for (let i = 0; i < 16; i++) { g.beginPath(); g.ellipse(rnd() * w, rnd() * h, 3 + rnd() * 7, 2 + rnd() * 4, 0, 0, TAU); g.fill(); }
+  });
+  TX.ceil = makeTex((g, w, h) => { g.fillStyle = '#9d988f'; g.fillRect(0, 0, w, h); speckle(g, w, h, 600, 0.1); g.fillStyle = '#86817a'; g.fillRect(0, 0, 64, 1); g.fillRect(0, 0, 1, 64); });
+  // sprites
+  TX.zombie = [0, 1, 2].map(v => [0, 1, 2, 3].map(f => makeTex(g => drawZombie(g, v, f), { sprite: true, emit: (r, gg, b) => r === 255 && gg === 0 && b === 0 })));
+  TX.car = makeTex(g => {
+    g.fillStyle = '#1b1f24'; g.fillRect(8, 50, 10, 13); g.fillRect(46, 50, 10, 13);
+    g.fillStyle = '#3c4b59'; g.fillRect(3, 33, 58, 21);
+    g.fillStyle = '#2d3944'; g.beginPath(); g.moveTo(12, 18); g.lineTo(52, 18); g.lineTo(58, 34); g.lineTo(6, 34); g.closePath(); g.fill();
+    g.fillStyle = '#7f95a3'; g.beginPath(); g.moveTo(15, 21); g.lineTo(49, 21); g.lineTo(54, 32); g.lineTo(10, 32); g.closePath(); g.fill();
+    g.fillStyle = '#dfe5e8'; g.fillRect(12, 16, 40, 3);
+    g.fillStyle = '#d8d1b2'; g.fillRect(6, 37, 11, 5); g.fillRect(47, 37, 11, 5);
+    g.fillStyle = '#15191d'; g.fillRect(21, 39, 22, 7);
+    g.fillStyle = '#5c6670'; g.fillRect(3, 49, 58, 4);
+    g.fillStyle = '#e6e1cf'; g.fillRect(26, 47, 12, 3);
+  }, { sprite: true });
+  TX.heater = [0, 1].map(on => makeTex(g => {
+    g.fillStyle = '#d9d6cf'; g.fillRect(22, 30, 20, 32); g.beginPath(); g.ellipse(32, 31, 10, 4, 0, 0, TAU); g.fill();
+    g.fillStyle = '#a8a39a'; g.fillRect(22, 44, 20, 2);
+    g.fillStyle = '#3a3c40'; g.fillRect(29, 22, 6, 9);
+    g.fillStyle = '#2b2d31'; g.fillRect(14, 4, 36, 20);
+    g.fillStyle = on ? '#ff7a1e' : '#5b4a40'; g.fillRect(17, 7, 30, 14);
+    g.fillStyle = on ? '#ffc067' : '#4a3d35'; for (let y = 8; y < 21; y += 3) for (let x = 18; x < 47; x += 3) g.fillRect(x, y, 1, 1);
+  }, { sprite: true, emit: (r, gg, b, x, y) => on && y >= 7 && y <= 21 && r > 200 }));
+}
+function drawZombie(g, v, f) {
+  const skin = ['#7f8c6b', '#8b8d79', '#6e7c66'][v], shirt = ['#5b3b35', '#34475c', '#5d5d47'][v], pants = ['#262b36', '#3a3328', '#2b2f2a'][v];
+  if (f === 3) {
+    g.fillStyle = '#3d0b0b'; g.fillRect(12, 60, 44, 4);
+    g.fillStyle = pants; g.fillRect(6, 54, 22, 7);
+    g.fillStyle = shirt; g.fillRect(26, 51, 22, 10);
+    g.fillStyle = skin; g.fillRect(47, 52, 10, 9); g.fillRect(30, 59, 10, 3);
+    g.fillStyle = '#5e1010'; g.fillRect(32, 54, 6, 4);
+    return;
+  }
+  const st = f === 0 ? 1 : f === 1 ? -1 : 0;
+  g.fillStyle = pants;
+  g.fillRect(24, 40 + Math.max(0, st) * 3, 7, 22 - Math.max(0, st) * 3);
+  g.fillRect(33, 40 + Math.max(0, -st) * 3, 7, 22 - Math.max(0, -st) * 3);
+  g.fillStyle = '#17140f'; g.fillRect(23, 61, 8, 3); g.fillRect(33, 61, 8, 3);
+  g.fillStyle = shirt; g.fillRect(22, 20, 20, 22);
+  g.fillStyle = skin; g.fillRect(27, 34, 4, 3); g.fillRect(35, 25, 3, 5);
+  g.fillStyle = '#5a1212'; g.fillRect(24, 28, 5, 4); g.fillRect(36, 36, 4, 5); g.fillRect(30, 21, 3, 2);
+  g.fillStyle = shirt;
+  if (f === 2) {
+    g.fillRect(15, 8, 7, 16); g.fillRect(42, 8, 7, 16);
+    g.fillStyle = skin; g.fillRect(14, 3, 9, 6); g.fillRect(41, 3, 9, 6);
+  } else {
+    const s = st * 2;
+    g.fillRect(15, 21 + s, 7, 13); g.fillRect(42, 21 - s, 7, 13);
+    g.fillStyle = skin; g.fillRect(14, 33 + s, 9, 6); g.fillRect(41, 33 - s, 9, 6);
+  }
+  g.fillStyle = skin; g.fillRect(29, 17, 6, 4);
+  g.beginPath(); g.ellipse(32, 11, 7, 8, 0, 0, TAU); g.fill();
+  g.fillStyle = '#29251f'; g.fillRect(26, 3, 6, 3); g.fillRect(34, 4, 4, 2);
+  g.fillStyle = '#1b1a16'; g.fillRect(28, 9, 4, 3); g.fillRect(33, 9, 4, 3);
+  g.fillStyle = '#ff0000'; g.fillRect(29, 10, 2, 1); g.fillRect(34, 10, 2, 1);
+  g.fillStyle = '#200c0c'; g.fillRect(29, 15, 6, 2);
+  g.fillStyle = '#cfc6a8'; g.fillRect(30, 15, 1, 1); g.fillRect(33, 15, 1, 1);
+}
+
+// ================= state =================
+let S = null, ui = 'title', running = false;
+function newState(scale) {
+  const cells = {};
+  for (const [x, y] of WINDOWS) cells[x + ',' + y] = { kind: 'window', glass: 25, boards: 0 };
+  for (const [x, y, name] of DOORS) cells[x + ',' + y] = { kind: 'door', name, open: false, hp: 150, boards: 0 };
+  return {
+    v: 1, t: 0, scale, ev: 0,
+    p: { x: 17.5, y: 17.5, a: Math.PI / 2, hp: 100, food: 80, water: 75, warm: 100 },
+    inv: { money: 1800, water: 3, canned: 2, medkit: 0, batteries: 0, boards: 0, wood: 2, propane: 0, ammo9: 0, shells: 0, ammo308: 0, flashlight: false, heater: false },
+    owned: { knife: true, bat: false, pistol: false, shotgun: false, rifle: false },
+    weapon: 'knife', mag: { pistol: 0, shotgun: 0, rifle: 0 },
+    flashOn: false, flashCharge: 0, phone: 65,
+    houseT: 20, fireH: 0, heaterOn: false, heaterH: 0,
+    cells, zs: [], zid: 1, spawnAcc: 0,
+    msgs: [], unread: 0, evacAt: null, kills: 0, spent: 0, bought: {}, cause: '', ended: null, trip: null,
+  };
+}
+const cellAt = (x, y) => S.cells[x + ',' + y];
+
+// ================= cell rules =================
+function opaque(cx, cy, t) {
+  if (t === BRICK || t === INTERIOR || t === HEDGE || t === FIREPLACE) return true;
+  if (t === DOOR) { const c = cellAt(cx, cy); return !c.open && c.hp > 0; }
+  return false;
+}
+function solidForPlayer(cx, cy) {
+  const t = mapAt(cx, cy);
+  if (t === EMPTY) return false;
+  if (t === DOOR) { const c = cellAt(cx, cy); return (!c.open && c.hp > 0) || c.boards > 0; }
+  return true;
+}
+// 0 passable, 1 breakable, 2 blocked
+function zCell(cx, cy) {
+  const t = mapAt(cx, cy);
+  if (t === EMPTY) return 0;
+  if (t === WINDOW) { const c = cellAt(cx, cy); return (c.glass > 0 || c.boards > 0) ? 1 : 0; }
+  if (t === DOOR) { const c = cellAt(cx, cy); return ((!c.open && c.hp > 0) || c.boards > 0) ? 1 : 0; }
+  return 2;
+}
+function cellHp(c) { return c.boards + (c.kind === 'door' ? (c.open ? 0 : Math.max(0, c.hp)) : Math.max(0, c.glass)); }
+const boardCount = c => Math.ceil(c.boards / BOARD_HP - 1e-6);
+function openings() {
+  let n = 0;
+  for (const k in S.cells) { const c = S.cells[k]; if (c.kind === 'window' ? (c.glass <= 0 && c.boards <= 0) : ((c.open || c.hp <= 0) && c.boards <= 0)) n++; }
+  return n;
+}
+function leak() {
+  let k = 0;
+  for (const key in S.cells) {
+    const c = S.cells[key];
+    if (c.kind === 'window') { if (c.glass <= 0) k += c.boards > 0 ? 0.015 : 0.05; }
+    else if (c.open || c.hp <= 0) k += c.boards > 0 ? 0.025 : 0.07;
+  }
+  return k;
+}
+
+// ================= time helpers =================
+const hourOf = t => (8 + t / HOUR) % 24;
+const dayOf = t => Math.floor((8 + t / HOUR) / 24);
+function fmtClock(t) { const h = hourOf(t), hh = Math.floor(h), mm = Math.floor((h - hh) * 60); return String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0'); }
+function fmtDur(s) { s = Math.max(0, s); const h = Math.floor(s / HOUR), m = Math.floor((s % HOUR) / 60); return `${h}h ${String(m).padStart(2, '0')}m`; }
+function tempOut(t) { const h = hourOf(t), d = (t / HOUR) / 24; return -3 - 1.3 * d + 7 * Math.cos(TAU * (h - 14) / 24); }
+function daylight(t) { const h = hourOf(t); if (h >= 7 && h <= 17) return 1; if (h > 5 && h < 7) return (h - 5) / 2; if (h > 17 && h < 19) return 1 - (h - 17) / 2; return 0; }
+const isNight = t => { const h = hourOf(t); return h >= 19 || h < 6; };
+const outbreakDay = () => Math.floor((S.t - T_OB) / (24 * HOUR)) + 1;
+const playerInside = () => isInterior(S.p.x | 0, S.p.y | 0);
+
+// ================= toasts =================
+function toast(text, kind = '', src = '', ms = 4200) {
+  const box = document.getElementById('toasts');
+  const el = document.createElement('div'); el.className = 'toast ' + kind;
+  if (src) { const s = document.createElement('span'); s.className = 'src'; s.textContent = src; el.appendChild(s); }
+  el.appendChild(document.createTextNode(text));
+  box.appendChild(el); while (box.children.length > 4) box.firstChild.remove();
+  setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 550); }, ms);
+}
+const lastToast = {};
+function toastOnce(key, text, kind) { const now = performance.now(); if (lastToast[key] && now - lastToast[key] < 5000) return; lastToast[key] = now; toast(text, kind); }
+
+// ================= audio =================
+const sfx = (() => {
+  let ac = null, noise = null, master = null, on = true;
+  function init() {
+    if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
+    try {
+      ac = new (window.AudioContext || window.webkitAudioContext)();
+      master = ac.createGain(); master.gain.value = 0.55; master.connect(ac.destination);
+      noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+      const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    } catch (e) { ac = null; }
+  }
+  function burst(dur, freq, vol, type = 'lowpass', q = 1) {
+    if (!ac || !on) return;
+    const s = ac.createBufferSource(); s.buffer = noise;
+    const f = ac.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+    const g = ac.createGain(), t = ac.currentTime;
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    s.connect(f).connect(g).connect(master); s.start(t); s.stop(t + dur);
+  }
+  function tone(f0, f1, dur, vol, type = 'sine', vib = 0) {
+    if (!ac || !on) return;
+    const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime;
+    o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+    if (vib) { const l = ac.createOscillator(), lg = ac.createGain(); l.frequency.value = 6; lg.gain.value = vib; l.connect(lg).connect(o.frequency); l.start(t); l.stop(t + dur); }
+    const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.03); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(f).connect(g).connect(master); o.start(t); o.stop(t + dur);
+  }
+  return {
+    init, set on(v) { on = v; }, get on() { return on; },
+    shot(w) { burst(w === 'pistol' ? 0.28 : 0.55, w === 'pistol' ? 2600 : 1500, 0.9); tone(160, 40, 0.3, 0.6, 'triangle'); },
+    swing() { burst(0.16, 900, 0.3, 'bandpass', 2); },
+    hit() { tone(140, 60, 0.15, 0.5, 'triangle'); burst(0.08, 600, 0.3); },
+    thud() { tone(95, 45, 0.25, 0.55, 'triangle'); burst(0.14, 400, 0.35); },
+    glass() { burst(0.6, 4500, 0.45, 'highpass'); },
+    groan(v) { tone(85 + Math.random() * 30, 55, 1.3, 0.22 * v, 'sawtooth', 8); },
+    hurt() { tone(240, 110, 0.25, 0.35, 'square'); },
+    ding() { tone(880, 880, 0.14, 0.18); },
+    click() { burst(0.04, 3200, 0.3, 'highpass'); },
+    siren() { tone(500, 900, 1.6, 0.25, 'sawtooth'); setTimeout(() => tone(900, 500, 1.6, 0.25, 'sawtooth'), 1600); },
+  };
+})();
+
+// ================= events & game-time systems =================
+function fireEvent(e) {
+  S.msgs.push({ t: S.t, text: e.text, urgent: !!e.urgent });
+  if (e.h === 48) {
+    toast('The lights die. Sirens wail across town. The infected are here.', 'bad', 'Outbreak', 7000);
+    sfx.siren(); stopWait();
+    for (let i = 0; i < 3; i++) spawnZombie();
+    if (S.trip) closeTown();
+  }
+  if (S.phone > 0) { S.unread++; toast(e.text, e.urgent ? 'bad' : 'radio', 'Phone alert · P to read', 7000); if (e.urgent) stopWait(); }
+}
+function simTime(gs, inTown) {
+  while (gs > 1e-6 && !S.ended) { const g = Math.min(gs, 120); tick(g, inTown); gs -= g; }
+}
+function tick(g, inTown) {
+  const t0 = S.t; S.t += g;
+  const dh = g / HOUR, p = S.p;
+  while (S.ev < EVENTS.length && EVENTS[S.ev].h * HOUR <= S.t) fireEvent(EVENTS[S.ev++]);
+  // house temperature
+  const tOut = tempOut(S.t), k = 0.09 + leak();
+  let heat = 0;
+  if (S.t < T_OB) heat += Math.max(0, k * (20.5 - tOut));
+  if (S.fireH > 0) { heat += 2.0; S.fireH = Math.max(0, S.fireH - dh); if (S.fireH === 0) toast('The fire has burned out.'); }
+  if (S.heaterOn) {
+    if (S.heaterH <= 0) {
+      if (S.inv.propane > 0) { S.inv.propane--; S.heaterH = 8; toast('Swapped in a fresh propane cylinder.'); }
+      else { S.heaterOn = false; toast('The heater is out of propane.'); }
+    }
+    if (S.heaterOn) { heat += 1.5; S.heaterH = Math.max(0, S.heaterH - dh); }
+  }
+  const teq = tOut + heat / k;
+  S.houseT = teq + (S.houseT - teq) * Math.exp(-k * dh);
+  // body
+  p.food = Math.max(0, p.food - 2.2 * dh);
+  p.water = Math.max(0, p.water - 3.2 * dh);
+  const T = inTown ? 18 : playerInside() ? S.houseT : tOut - 3;
+  p.warm = clamp(p.warm + (T < 16 ? -(16 - T) * 0.45 : 8) * dh, 0, 100);
+  if (p.food <= 0) hurt(4 * dh, 'starvation');
+  if (p.water <= 0) hurt(6 * dh, 'dehydration');
+  if (p.warm <= 0) hurt(6 * dh, 'cold');
+  if (p.food > 40 && p.water > 40 && p.warm > 50) p.hp = Math.min(100, p.hp + 3 * dh);
+  // batteries
+  if (S.flashOn) {
+    S.flashCharge -= dh;
+    if (S.flashCharge <= 0) {
+      if (S.inv.batteries > 0) { S.inv.batteries--; S.flashCharge += 6; toast('Flashlight batteries swapped.'); }
+      else { S.flashOn = false; S.flashCharge = 0; toast('Your flashlight died. You need batteries.', 'bad'); }
+    }
+  }
+  S.phone = Math.max(0, S.phone - 0.9 * dh);
+  // infected
+  if (S.t >= T_OB) {
+    const day = outbreakDay(), alive = S.zs.filter(z => !z.dead).length;
+    S.spawnAcc += (1.6 + 0.9 * day) * (isNight(S.t) ? 2.4 : 1) * dh;
+    while (S.spawnAcc >= 1) { S.spawnAcc -= 1; if (alive < Math.min(24, 10 + 3 * day)) spawnZombie(); }
+    if (dayOf(t0) !== dayOf(S.t) && t0 > T_OB) {
+      const n = 3 + 2 * day, side = (Math.random() * 4) | 0;
+      for (let i = 0; i < n; i++) spawnZombie(side);
+      toast(`A horde of ${n} is coming out of the dark.`, 'bad', 'Midnight', 6000); stopWait();
+    }
+  }
+  if (S.evacAt && S.t >= S.evacAt) endGame(true);
+}
+function hurt(amount, cause) {
+  S.p.hp -= amount;
+  if (S.p.hp <= 0 && !S.ended) { S.p.hp = 0; S.cause = cause; endGame(false); }
+}
+
+// ================= infected =================
+function spawnZombie(side) {
+  for (let tries = 0; tries < 40; tries++) {
+    const sd = side ?? ((Math.random() * 4) | 0), r = 1 + ((Math.random() * (MW - 2)) | 0);
+    const x = sd === 0 ? r : sd === 1 ? MW - 2 : sd === 2 ? r : 1;
+    const y = sd === 0 ? 1 : sd === 1 ? r : sd === 2 ? MH - 2 : r;
+    if (mapAt(x, y) !== EMPTY) continue;
+    if (Math.hypot(x - S.p.x, y - S.p.y) < 9) continue;
+    const day = Math.max(1, outbreakDay());
+    S.zs.push({ id: S.zid++, x: x + 0.5, y: y + 0.5, hp: 90 + 15 * (day - 1), v: (Math.random() * 3) | 0, sp: 0.62 + Math.random() * 0.3,
+      atk: 0, hurtT: 0, dead: false, deadT: 0, ph: Math.random() * 6, groan: 3 + Math.random() * 8, bash: false });
+    return;
+  }
+}
+let FIELD = new Float32Array(MW * MH), fieldClock = 0;
+function buildField() {
+  FIELD.fill(Infinity);
+  const px = S.p.x | 0, py = S.p.y | 0, heap = [];
+  const push = (d, i) => { heap.push([d, i]); let j = heap.length - 1; while (j > 0) { const pj = (j - 1) >> 1; if (heap[pj][0] <= heap[j][0]) break; [heap[pj], heap[j]] = [heap[j], heap[pj]]; j = pj; } };
+  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let j = 0; for (;;) { const l = 2 * j + 1, r = l + 1; let m = j; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === j) break; [heap[m], heap[j]] = [heap[j], heap[m]]; j = m; } } return top; };
+  FIELD[py * MW + px] = 0; push(0, py * MW + px);
+  while (heap.length) {
+    const [d, i] = pop(); if (d > FIELD[i]) continue;
+    const x = i % MW, y = (i / MW) | 0;
+    for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
+      if (nx < 0 || ny < 0 || nx >= MW || ny >= MH) continue;
+      const zc = zCell(nx, ny); if (zc === 2) continue;
+      let cost = 1;
+      if (mapAt(nx, ny) === WINDOW) cost = zc === 1 ? 6 + cellHp(cellAt(nx, ny)) / 20 : 3;
+      else if (zc === 1) cost = 6 + cellHp(cellAt(nx, ny)) / 20;
+      const nd = d + cost, ni = ny * MW + nx;
+      if (nd < FIELD[ni]) { FIELD[ni] = nd; push(nd, ni); }
+    }
+  }
+}
+function zPass(x, y) { return zCell(x | 0, y | 0) === 0; }
+function moveEnt(e, vx, vy, r, passFn) {
+  const nx = e.x + vx;
+  if (passFn(nx + Math.sign(vx) * r, e.y - r) && passFn(nx + Math.sign(vx) * r, e.y + r)) e.x = nx;
+  const ny = e.y + vy;
+  if (passFn(e.x - r, ny + Math.sign(vy) * r) && passFn(e.x + r, ny + Math.sign(vy) * r)) e.y = ny;
+}
+function damageCell(cx, cy, dmg) {
+  const c = cellAt(cx, cy); if (!c) return;
+  if (c.boards > 0) { c.boards = Math.max(0, c.boards - dmg); sfx.thud(); if (c.boards === 0) toastOnce('bd' + cx + cy, `The boards on the ${c.kind === 'door' ? c.name.toLowerCase() : 'window'} are gone.`, 'bad'); return; }
+  if (c.kind === 'door') { c.hp -= dmg; sfx.thud(); if (c.hp <= 0) { c.hp = 0; toast(`The ${c.name.toLowerCase()} gave way.`, 'bad'); } }
+  else { c.glass -= dmg; if (c.glass <= 0) { c.glass = 0; sfx.glass(); toastOnce('gl' + cx + cy, 'Glass shatters. A window is open.', 'bad'); } else sfx.thud(); }
+}
+function updateZombies(dt) {
+  fieldClock -= dt; if (fieldClock <= 0) { buildField(); fieldClock = 0.35; }
+  const p = S.p;
+  for (let i = S.zs.length - 1; i >= 0; i--) {
+    const z = S.zs[i];
+    if (z.dead) { z.deadT -= dt; if (z.deadT <= 0) S.zs.splice(i, 1); continue; }
+    z.hurtT = Math.max(0, z.hurtT - dt); z.atk -= dt; z.bash = false;
+    const dx = p.x - z.x, dy = p.y - z.y, d = Math.hypot(dx, dy);
+    z.groan -= dt; if (z.groan <= 0) { z.groan = 5 + Math.random() * 9; if (d < 14) sfx.groan(1 - d / 14); }
+    if (d < 0.75 && los(z.x, z.y, p.x, p.y)) {
+      if (z.atk <= 0) { z.atk = 1.1; hurt(7 + Math.max(0, outbreakDay()), 'infected'); hitFx = 1; sfx.hurt(); stopWait(); }
+      z.mode = 2; continue;
+    }
+    const cx = z.x | 0, cy = z.y | 0;
+    let tx, ty, target = null;
+    if (d < 2.2 && los(z.x, z.y, p.x, p.y) && (mapAt(cx, cy) === EMPTY)) { tx = p.x; ty = p.y; }
+    else {
+      let best = FIELD[cy * MW + cx], bx = -1, by = -1;
+      for (const [nx, ny] of [[cx + 1, cy], [cx - 1, cy], [cx, cy + 1], [cx, cy - 1]]) {
+        const v = FIELD[ny * MW + nx]; if (v < best) { best = v; bx = nx; by = ny; }
+      }
+      if (bx < 0) { tx = p.x; ty = p.y; }
+      else if (zCell(bx, by) === 1) target = [bx, by];
+      else { tx = bx + 0.5; ty = by + 0.5; }
+    }
+    if (target) {
+      const [bx, by] = target, ex = bx + 0.5 - z.x, ey = by + 0.5 - z.y, ed = Math.hypot(ex, ey);
+      if (ed > 0.95) { const s = z.sp * dt / ed; moveEnt(z, ex * s, ey * s, 0.22, zPass); z.mode = 0; }
+      else { z.bash = true; z.mode = 2; if (z.atk <= 0) { z.atk = 1.0; damageCell(bx, by, 11); if (waiting) stopWait('Something is breaking in.'); } }
+    } else {
+      const ex = tx - z.x, ey = ty - z.y, ed = Math.hypot(ex, ey) || 1;
+      const slow = mapAt(cx, cy) === WINDOW ? 0.35 : 1;
+      const s = z.sp * slow * dt / ed; moveEnt(z, ex * s, ey * s, 0.22, zPass); z.mode = 0;
+    }
+    z.ph += dt * z.sp * 5;
+  }
+  // separation
+  const live = S.zs.filter(z => !z.dead);
+  for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) {
+    const a = live[i], b = live[j], dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
+    if (d > 0 && d < 0.5) { const push = (0.5 - d) * 0.5 / d; moveEnt(a, -dx * push, -dy * push, 0.22, zPass); moveEnt(b, dx * push, dy * push, 0.22, zPass); }
+  }
+}
+
+// ================= rays =================
+function dda(ox, oy, rdx, rdy, maxD, cb) {
+  let mx = ox | 0, my = oy | 0;
+  const ddx = Math.abs(1 / rdx), ddy = Math.abs(1 / rdy);
+  let sx, sy, sdx, sdy;
+  if (rdx < 0) { sx = -1; sdx = (ox - mx) * ddx; } else { sx = 1; sdx = (mx + 1 - ox) * ddx; }
+  if (rdy < 0) { sy = -1; sdy = (oy - my) * ddy; } else { sy = 1; sdy = (my + 1 - oy) * ddy; }
+  for (let i = 0; i < 80; i++) {
+    let d;
+    if (sdx < sdy) { d = sdx; sdx += ddx; mx += sx; } else { d = sdy; sdy += ddy; my += sy; }
+    if (d > maxD) return null;
+    const t = mapAt(mx, my);
+    if (t !== EMPTY && cb(mx, my, t, d)) return { mx, my, t, d };
+  }
+  return null;
+}
+function los(ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay, d = Math.hypot(dx, dy); if (d < 1e-6) return true;
+  if ((ax | 0) === (bx | 0) && (ay | 0) === (by | 0)) return true;
+  return !dda(ax, ay, dx / d, dy / d, d, (x, y, t) => opaque(x, y, t));
+}
+
+// ================= player =================
+const keys = {};
+let mouseDX = 0, locked = false, bob = 0, moveAmt = 0, atkCd = 0, reloadT = 0, flashT = 0, swingT = 0, recoil = 0, hitFx = 0, waiting = false;
+function updatePlayer(dt) {
+  const p = S.p;
+  const turn = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0);
+  p.a = wrapA(p.a + turn * 2.4 * dt + mouseDX * 0.0024); mouseDX = 0;
+  const fwd = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
+  const str = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
+  const ca = Math.cos(p.a), sa = Math.sin(p.a);
+  let vx = ca * fwd - sa * str, vy = sa * fwd + ca * str;
+  const len = Math.hypot(vx, vy);
+  if (len > 0) {
+    const sp = (keys.ShiftLeft || keys.ShiftRight ? 3.5 : 2.3) * dt / len;
+    vx *= sp; vy *= sp;
+    const pass = (x, y) => !solidForPlayer(x | 0, y | 0) && Math.hypot(x - CAR_POS[0], (y - CAR_POS[1]) * 1.6) > 1.05;
+    moveEnt(p, vx, vy, 0.22, pass);
+    bob += dt * (keys.ShiftLeft ? 11 : 8);
+    if (waiting) stopWait();
+  }
+  moveAmt += ((len > 0 ? 1 : 0) - moveAmt) * Math.min(1, dt * 8);
+  atkCd = Math.max(0, atkCd - dt); flashT = Math.max(0, flashT - dt); swingT = Math.max(0, swingT - dt);
+  recoil = Math.max(0, recoil - dt * 6); hitFx = Math.max(0, hitFx - dt * 1.5);
+  if (reloadT > 0) { reloadT -= dt; if (reloadT <= 0) finishReload(); }
+}
+function attack() {
+  if (!S || S.ended) return;
+  const w = WEAPONS[S.weapon];
+  if (atkCd > 0 || reloadT > 0) return;
+  if (w.melee) {
+    atkCd = w.cd; swingT = 0.28; sfx.swing();
+    let best = null, bd = 1e9;
+    for (const z of S.zs) {
+      if (z.dead) continue;
+      const dx = z.x - S.p.x, dy = z.y - S.p.y, d = Math.hypot(dx, dy);
+      if (d > w.range || Math.abs(wrapA(Math.atan2(dy, dx) - S.p.a)) > 0.55 || !los(S.p.x, S.p.y, z.x, z.y)) continue;
+      if (d < bd) { bd = d; best = z; }
+    }
+    if (best) { hitZombie(best, w.dmg); sfx.hit(); }
+    return;
+  }
+  if (S.mag[S.weapon] <= 0) { if (S.inv[w.ammo] > 0) startReload(); else { sfx.click(); toastOnce('noammo', `No ${S.weapon === 'pistol' ? '9mm' : S.weapon === 'shotgun' ? 'shells' : '.308 rounds'} left.`, 'bad'); } return; }
+  S.mag[S.weapon]--; atkCd = w.cd; flashT = 0.07; recoil = 1; sfx.shot(S.weapon);
+  for (let i = 0; i < w.pellets; i++) hitscan(S.p.a + (Math.random() - 0.5) * 2 * w.spread, w.dmg);
+}
+function hitscan(a, dmg) {
+  const p = S.p, ca = Math.cos(a), sa = Math.sin(a);
+  const wall = dda(p.x, p.y, ca, sa, 40, (x, y, t) => opaque(x, y, t));
+  const wallD = wall ? wall.d : 40;
+  let best = null, bd = wallD;
+  for (const z of S.zs) {
+    if (z.dead) continue;
+    const dx = z.x - p.x, dy = z.y - p.y, along = dx * ca + dy * sa;
+    if (along <= 0 || along >= bd) continue;
+    if (Math.abs(-dx * sa + dy * ca) < 0.3) { bd = along; best = z; }
+  }
+  dda(p.x, p.y, ca, sa, bd, (x, y, t) => { if (t === WINDOW) { const c = cellAt(x, y); if (c.glass > 0) { c.glass = 0; sfx.glass(); } } return false; });
+  if (best) hitZombie(best, dmg * (bd > 12 ? 0.7 : 1));
+}
+function hitZombie(z, dmg) {
+  z.hp -= dmg; z.hurtT = 0.15;
+  const dx = z.x - S.p.x, dy = z.y - S.p.y, d = Math.hypot(dx, dy) || 1;
+  moveEnt(z, dx / d * 0.12, dy / d * 0.12, 0.22, zPass);
+  if (z.hp <= 0) { z.dead = true; z.deadT = 50; S.kills++; }
+}
+function startReload() {
+  const w = WEAPONS[S.weapon];
+  if (w.melee || reloadT > 0 || S.mag[S.weapon] >= w.mag || S.inv[w.ammo] <= 0) return;
+  reloadT = w.reload; sfx.click();
+}
+function finishReload() {
+  const w = WEAPONS[S.weapon]; if (w.melee) return;
+  const take = Math.min(w.mag - S.mag[S.weapon], S.inv[w.ammo]);
+  S.mag[S.weapon] += take; S.inv[w.ammo] -= take; sfx.click();
+}
+function selectWeapon(k) {
+  if (!S.owned[k]) { toastOnce('own' + k, `You don't own a ${WEAPONS[k].name.toLowerCase()}.`); return; }
+  if (S.weapon !== k) { S.weapon = k; reloadT = 0; atkCd = 0.3; }
+}
+function toggleFlash() {
+  if (!S.inv.flashlight) { toastOnce('nofl', "You don't own a flashlight. The hardware store sells them."); return; }
+  if (!S.flashOn && S.flashCharge <= 0) {
+    if (S.inv.batteries <= 0) { toastOnce('nobat', 'No batteries for the flashlight.', 'bad'); return; }
+    S.inv.batteries--; S.flashCharge = 6;
+  }
+  S.flashOn = !S.flashOn; sfx.click();
+}
+function consume(what) {
+  const p = S.p, inv = S.inv;
+  if (what === 'eat') { if (inv.canned <= 0) return toastOnce('nofood', 'No food left.', 'bad'); if (p.food > 95) return toastOnce('full', "You're not hungry."); inv.canned--; p.food = Math.min(100, p.food + 40); toast('Ate a can of food. +40 food.'); }
+  if (what === 'drink') { if (inv.water <= 0) return toastOnce('nowater', 'No water left.', 'bad'); if (p.water > 95) return toastOnce('quench', "You're not thirsty."); inv.water--; p.water = Math.min(100, p.water + 35); toast('Drank a bottle of water. +35 water.'); }
+  if (what === 'heal') { if (inv.medkit <= 0) return toastOnce('nomed', 'No first aid kits.', 'bad'); if (p.hp > 95) return toastOnce('fine', "You're not hurt."); inv.medkit--; p.hp = Math.min(100, p.hp + 45); toast('Patched up. +45 health.', 'good'); }
+  if (what === 'charge') { if (inv.batteries <= 0) return toastOnce('nobat2', 'No batteries to charge the phone.', 'bad'); if (S.phone > 95) return toastOnce('pfull', 'Phone is already charged.'); inv.batteries--; S.phone = Math.min(100, S.phone + 40); toast(`Phone charged to ${Math.round(S.phone)}%.`); renderPhone(); }
+  sfx.ding();
+}
+
+// ================= interaction =================
+function findTarget() {
+  const p = S.p, ca = Math.cos(p.a), sa = Math.sin(p.a);
+  let best = null;
+  const own = mapAt(p.x | 0, p.y | 0);
+  if (own === DOOR) best = { kind: 'door', x: p.x | 0, y: p.y | 0, d: 0 };
+  if (!best) {
+    const h = dda(p.x, p.y, ca, sa, 1.7, (x, y, t) => true);
+    if (h && (h.t === DOOR || h.t === WINDOW || (h.t === FIREPLACE && playerInside()))) best = { kind: h.t === DOOR ? 'door' : h.t === WINDOW ? 'window' : 'fire', x: h.mx, y: h.my, d: h.d };
+  }
+  const sprite = (kind, pos, range) => {
+    const dx = pos[0] - p.x, dy = pos[1] - p.y, d = Math.hypot(dx, dy);
+    if (d < range && Math.abs(wrapA(Math.atan2(dy, dx) - p.a)) < 0.5 && (!best || d < best.d)) best = { kind, d };
+  };
+  if (S.inv.heater) sprite('heater', HEATER_POS, 1.5);
+  sprite('car', CAR_POS, 2.4);
+  return best;
+}
+function hintFor(tg) {
+  if (!tg) return '';
+  const inv = S.inv;
+  if (tg.kind === 'door') {
+    const c = cellAt(tg.x, tg.y), b = boardCount(c);
+    const state = c.hp <= 0 ? 'smashed' : c.open ? 'open' : 'closed';
+    const parts = [`${c.name} · ${state}${b ? ` · ${b}/3 boards` : ''}`];
+    if (c.hp > 0 && b === 0) parts.push(`E ${c.open ? 'close' : 'open'}`);
+    if (b < 3 && (!c.open || c.hp <= 0)) parts.push(`B board up (${inv.boards} kits)`);
+    return parts.join(' · ');
+  }
+  if (tg.kind === 'window') {
+    const c = cellAt(tg.x, tg.y), b = boardCount(c);
+    return `Window · ${c.glass > 0 ? 'glass intact' : 'glass broken'} · ${b}/3 boards` + (b < 3 ? ` · E/B board up (${inv.boards} kits)` : '');
+  }
+  if (tg.kind === 'fire') return `Fireplace · ${S.fireH > 0 ? `burning ${S.fireH.toFixed(1)} h` : 'cold'} · E add firewood (${inv.wood})`;
+  if (tg.kind === 'heater') return `Propane heater · ${S.heaterOn ? 'on' : 'off'} · ${S.heaterH.toFixed(1)} h in cylinder · ${inv.propane} spare · E turn ${S.heaterOn ? 'off' : 'on'}`;
+  if (tg.kind === 'car') return S.t < T_OB ? 'Your car · E drive to town (45 min)' : 'Your car · the roads are blocked';
+  return '';
+}
+function use(board) {
+  const tg = findTarget(); if (!tg) return;
+  const inv = S.inv;
+  if (tg.kind === 'door' || tg.kind === 'window') {
+    const c = cellAt(tg.x, tg.y), b = boardCount(c);
+    if (tg.kind === 'door' && !board) {
+      if (c.hp <= 0) return toastOnce('smashed', 'The door is smashed. Board it up with B.');
+      if (b > 0) return toastOnce('boarded', 'The door is boarded shut.');
+      if (c.open) {
+        if ((S.p.x | 0) === tg.x && (S.p.y | 0) === tg.y) return toastOnce('doorway', 'Step out of the doorway to close it.');
+        if (S.zs.some(z => !z.dead && (z.x | 0) === tg.x && (z.y | 0) === tg.y)) return toastOnce('zdoor', 'Something is in the doorway.', 'bad');
+      }
+      c.open = !c.open; sfx.thud(); return;
+    }
+    if (tg.kind === 'door' && c.open && c.hp > 0) return toastOnce('closefirst', 'Close the door before boarding it.');
+    if (b >= 3) return toastOnce('maxb', 'Already boarded with 3 boards.');
+    if (inv.boards <= 0) return toastOnce('nob', 'No barricade kits left.', 'bad');
+    if (S.zs.some(z => !z.dead && (z.x | 0) === tg.x && (z.y | 0) === tg.y)) return toastOnce('zwin', 'Something is climbing through.', 'bad');
+    inv.boards--; c.boards = (b + 1) * BOARD_HP; sfx.thud();
+    return;
+  }
+  if (tg.kind === 'fire') {
+    if (inv.wood <= 0) return toastOnce('nowood', 'No firewood left.', 'bad');
+    if (S.fireH > 9) return toastOnce('firefull', 'The fireplace is full.');
+    inv.wood--; S.fireH += 3; toast(S.fireH > 3 ? `Added wood. ${S.fireH.toFixed(1)} h of fire.` : 'You light the fire.'); sfx.thud(); return;
+  }
+  if (tg.kind === 'heater') {
+    if (S.heaterOn) { S.heaterOn = false; sfx.click(); return; }
+    if (S.heaterH <= 0) { if (inv.propane <= 0) return toastOnce('noprop', 'No propane cylinders.', 'bad'); inv.propane--; S.heaterH = 8; }
+    S.heaterOn = true; sfx.click(); toast('Heater on.'); return;
+  }
+  if (tg.kind === 'car') {
+    if (S.t >= T_OB) return toastOnce('blocked', 'Wrecks block every road. The car is going nowhere.');
+    if (S.t + 2.25 * HOUR > T_OB) return toastOnce('late', 'Too late. You would not make it back before the outbreak.', 'bad');
+    openTown();
+  }
+}
+
+// ================= waiting =================
+function startWait() {
+  if (S.zs.some(z => !z.dead && (Math.hypot(z.x - S.p.x, z.y - S.p.y) < 10 || z.bash))) return toastOnce('nowait', "You can't wait with the infected this close.", 'bad');
+  waiting = true; toast('Waiting. Time passes at 1 hour every 5 seconds.');
+}
+function stopWait(why) { if (!waiting) return; waiting = false; if (why) toast(why, 'bad'); }
+function checkWait() {
+  const p = S.p;
+  if (S.zs.some(z => !z.dead && Math.hypot(z.x - p.x, z.y - p.y) < 10)) stopWait('You hear something close by.');
+  else if (p.hp < 30 || p.food < 8 || p.water < 8 || p.warm < 15) stopWait('You need to take care of yourself.');
+}
+
+// ================= rendering =================
+const cv = document.getElementById('screen'), ctx = cv.getContext('2d');
+const RH = 240;
+let RW = 400, img, buf, zbuf, winD, winDs, winLH, winTX, winTex, cone;
+function resize() {
+  const w = cv.clientWidth || innerWidth, h = cv.clientHeight || innerHeight;
+  RW = clamp(Math.round(RH * w / h), 200, 640) & ~1;
+  cv.width = RW; cv.height = RH;
+  img = ctx.createImageData(RW, RH); buf = new Uint32Array(img.data.buffer);
+  zbuf = new Float32Array(RW); winD = new Float32Array(RW); winDs = new Float32Array(RW); winLH = new Float32Array(RW); winTX = new Int32Array(RW); winTex = new Array(RW); cone = new Float32Array(RW);
+}
+const AO = [0, 0, 0], AI = [0, 0, 0];
+let FL = 0, FIRE = 0, HEAT = 0, MZ = 0, LR = 0, LG = 0, LB = 0;
+function lightAt(wx, wy, inside, col, d) {
+  let r, g, b;
+  if (inside) { r = AI[0]; g = AI[1]; b = AI[2]; } else { r = AO[0]; g = AO[1]; b = AO[2]; }
+  if (FL > 0) { const f = cone[col] * FL / (1 + d * d * 0.1); r += f; g += f * 0.96; b += f * 0.85; }
+  if (MZ > 0) { const f = MZ / (1 + d * d * 0.12); r += f; g += f * 0.8; b += f * 0.5; }
+  if (inside) {
+    if (FIRE > 0) { const dx = wx - FIRE_POS[0], dy = wy - FIRE_POS[1], f = FIRE / (1 + (dx * dx + dy * dy) * 0.2); r += f; g += f * 0.55; b += f * 0.22; }
+    if (HEAT > 0) { const dx = wx - HEATER_POS[0], dy = wy - HEATER_POS[1], f = HEAT / (1 + (dx * dx + dy * dy) * 0.8); r += f; g += f * 0.45; b += f * 0.15; }
+  }
+  LR = r; LG = g; LB = b;
+}
+function shade(c, r, g, b) {
+  const a = c >>> 24;
+  if (a === 254) return c | 0xff000000;
+  let cr = (c & 255) * r, cg = ((c >> 8) & 255) * g, cb = ((c >> 16) & 255) * b;
+  if (cr > 255) cr = 255; if (cg > 255) cg = 255; if (cb > 255) cb = 255;
+  return 0xff000000 | (cb << 16) | (cg << 8) | cr;
+}
+function setupLights(time) {
+  const dl = daylight(S.t), h = hourOf(S.t);
+  const dusk = (h > 16.5 && h < 19.5) || (h > 4.5 && h < 7.5) ? 0.35 * (1 - Math.abs(dl - 0.5) * 2) : 0;
+  AO[0] = 0.05 + 0.92 * dl + dusk * 0.4; AO[1] = 0.06 + 0.88 * dl + dusk * 0.1; AO[2] = 0.11 + 0.82 * dl - dusk * 0.1;
+  if (S.t < T_OB) { AI[0] = 0.92; AI[1] = 0.87; AI[2] = 0.74; }
+  else { AI[0] = 0.02 + AO[0] * 0.45; AI[1] = 0.02 + AO[1] * 0.45; AI[2] = 0.03 + AO[2] * 0.45; }
+  FL = S.flashOn && S.flashCharge > 0 ? 1.7 : 0;
+  FIRE = S.fireH > 0 ? 1.3 * (0.88 + 0.08 * Math.sin(time * 13) + 0.06 * Math.sin(time * 31)) : 0;
+  HEAT = S.heaterOn ? 0.45 : 0;
+  MZ = flashT > 0 ? 0.9 : 0;
+  const half = RW / 2;
+  for (let x = 0; x < RW; x++) { const c = (x - half) / half; cone[x] = Math.exp(-c * c * 7) + 0.06; }
+}
+function skyColor(y, dl, starOff) {
+  const k = y / (RH / 2);
+  const r = (8 + 4 * k) * (1 - dl) + (95 + 85 * k) * dl, g = (10 + 6 * k) * (1 - dl) + (128 + 70 * k) * dl, b = (20 + 14 * k) * (1 - dl) + (168 + 50 * k) * dl;
+  return 0xff000000 | ((b | 0) << 16) | ((g | 0) << 8) | (r | 0);
+}
+function render(time) {
+  const W = RW, H = RH, half = H / 2, p = S.p;
+  setupLights(time);
+  const dx = Math.cos(p.a), dy = Math.sin(p.a), pl = 0.5 * W / H, plx = -dy * pl, ply = dx * pl;
+  const dl = daylight(S.t);
+  const floorT = TX.floor.d, grassT = TX.grass.d, ceilT = TX.ceil.d;
+  // floor & ceiling
+  const rd0x = dx - plx, rd0y = dy - ply, rd1x = dx + plx, rd1y = dy + ply;
+  const starOff = Math.round(p.a / (2 * Math.atan(pl)) * W);
+  for (let y = 0; y < half; y++) {
+    const sc = skyColor(y, dl), row = y * W;
+    for (let x = 0; x < W; x++) buf[row + x] = sc;
+    if (dl < 0.6) for (let x = 0; x < W; x++) { const hsh = ((((x + starOff) & 2047) * 73856093) ^ (y * 19349663)) >>> 0; if (hsh % 997 === 0) buf[row + x] = 0xffd8d8d8; }
+  }
+  for (let y = (half | 0) + 1; y < H; y++) {
+    const pdist = half / (y - half);
+    const stepX = pdist * (rd1x - rd0x) / W, stepY = pdist * (rd1y - rd0y) / W;
+    let fx = p.x + pdist * rd0x, fy = p.y + pdist * rd0y;
+    const row = y * W, crow = (H - 1 - y) * W;
+    for (let x = 0; x < W; x++) {
+      const cx = fx | 0, cy = fy | 0;
+      const tx = ((fx - cx) * 64) & 63, ty = ((fy - cy) * 64) & 63;
+      const inside = cx >= 10 && cx <= 21 && cy >= 10 && cy <= 19;
+      lightAt(fx, fy, inside, x, pdist);
+      buf[row + x] = shade(inside ? floorT[ty * 64 + tx] : grassT[ty * 64 + tx], LR, LG, LB);
+      if (inside) buf[crow + x] = shade(ceilT[ty * 64 + tx], LR * 0.85, LG * 0.85, LB * 0.85);
+      fx += stepX; fy += stepY;
+    }
+  }
+  // walls
+  const pinside = playerInside();
+  for (let x = 0; x < W; x++) {
+    const camX = 2 * x / W - 1, rdx = dx + plx * camX, rdy = dy + ply * camX;
+    let mx = p.x | 0, my = p.y | 0;
+    const ddx = Math.abs(1 / rdx), ddy = Math.abs(1 / rdy);
+    let sx, sy, sdx, sdy, side = 0, t = 0, hit = false;
+    if (rdx < 0) { sx = -1; sdx = (p.x - mx) * ddx; } else { sx = 1; sdx = (mx + 1 - p.x) * ddx; }
+    if (rdy < 0) { sy = -1; sdy = (p.y - my) * ddy; } else { sy = 1; sdy = (my + 1 - p.y) * ddy; }
+    winD[x] = Infinity;
+    for (let i = 0; i < 64; i++) {
+      if (sdx < sdy) { sdx += ddx; mx += sx; side = 0; } else { sdy += ddy; my += sy; side = 1; }
+      t = mapAt(mx, my);
+      if (t === EMPTY) continue;
+      if (t === WINDOW || t === DOOR) {
+        const c = cellAt(mx, my);
+        const solidDoor = t === DOOR && !c.open && c.hp > 0;
+        if (!solidDoor) {
+          if (winD[x] === Infinity && (t === WINDOW || c.boards > 0)) {
+            const wd = side === 0 ? sdx - ddx : sdy - ddy;
+            let wx = side === 0 ? p.y + wd * rdy : p.x + wd * rdx; wx -= Math.floor(wx);
+            let tx = (wx * 64) | 0; if ((side === 0 && rdx > 0) || (side === 1 && rdy < 0)) tx = 63 - tx;
+            winD[x] = wd; winTX[x] = tx;
+            winTex[x] = t === WINDOW ? TX.window[pinside ? 1 : 0][c.glass > 0 ? 1 : 0][boardCount(c)].d : TX.gap[boardCount(c)].d;
+          }
+          continue;
+        }
+      }
+      hit = true; break;
+    }
+    if (!hit) { zbuf[x] = 64; continue; }
+    const perp = side === 0 ? sdx - ddx : sdy - ddy;
+    let wallX = side === 0 ? p.y + perp * rdy : p.x + perp * rdx; wallX -= Math.floor(wallX);
+    let tx = (wallX * 64) | 0; if ((side === 0 && rdx > 0) || (side === 1 && rdy < 0)) tx = 63 - tx;
+    const prevX = side === 0 ? mx - sx : mx, prevY = side === 1 ? my - sy : my;
+    const inside = isInterior(prevX, prevY);
+    let tex;
+    if (t === HEDGE) tex = TX.hedge;
+    else if (t === FIREPLACE) tex = inside ? TX.fire[S.fireH > 0 ? 1 + ((time * 7 | 0) & 1) : 0] : TX.brick;
+    else if (t === DOOR) tex = TX.door[boardCount(cellAt(mx, my))];
+    else if (t === INTERIOR || inside) tex = TX.interior;
+    else tex = TX.brick;
+    const hx = p.x + rdx * perp, hy = p.y + rdy * perp;
+    lightAt(hx, hy, inside, x, perp);
+    const sf = side ? 0.8 : 1, lr = LR * sf, lg = LG * sf, lb = LB * sf;
+    const lh = H / perp, ds = half - lh / 2, y0 = Math.max(0, ds | 0), y1 = Math.min(H - 1, (half + lh / 2) | 0);
+    const td = tex.d, step = 64 / lh;
+    let ty = (y0 - ds) * step;
+    for (let y = y0; y <= y1; y++) { buf[y * W + x] = shade(td[((ty | 0) & 63) * 64 + tx], lr, lg, lb); ty += step; }
+    zbuf[x] = perp;
+  }
+  // sprites
+  const sprites = [];
+  for (const z of S.zs) {
+    const f = z.dead ? 3 : z.mode === 2 ? 2 : (Math.floor(z.ph) & 1);
+    sprites.push({ x: z.x, y: z.y, tex: TX.zombie[z.v][f], scale: 0.92, aspect: 1, red: z.hurtT > 0 });
+  }
+  sprites.push({ x: CAR_POS[0], y: CAR_POS[1], tex: TX.car, scale: 0.85, aspect: 1.25 });
+  if (S.inv.heater) sprites.push({ x: HEATER_POS[0], y: HEATER_POS[1], tex: TX.heater[S.heaterOn ? 1 : 0], scale: 0.5, aspect: 1 });
+  const invDet = 1 / (plx * dy - dx * ply);
+  for (const s of sprites) { const rx = s.x - p.x, ry = s.y - p.y; s.tx = invDet * (dy * rx - dx * ry); s.ty = invDet * (-ply * rx + plx * ry); }
+  sprites.sort((a, b) => b.ty - a.ty);
+  for (const s of sprites) {
+    if (s.ty < 0.15) continue;
+    const scrX = (W / 2) * (1 + s.tx / s.ty), sh = (H / s.ty) * s.scale, sw = sh * s.aspect;
+    const floorY = half + (H / 2) / s.ty, sy0 = floorY - sh, sx0 = scrX - sw / 2;
+    const xa = Math.max(0, sx0 | 0), xb = Math.min(W - 1, (sx0 + sw) | 0);
+    if (xa > xb) continue;
+    const inside = isInterior(s.x | 0, s.y | 0);
+    lightAt(s.x, s.y, inside, clamp(scrX | 0, 0, W - 1), s.ty);
+    let lr = LR, lg = LG, lb = LB; if (s.red) { lr = lr * 1.6 + 0.4; lg *= 0.4; lb *= 0.4; }
+    const td = s.tex.d, tw = s.tex.w, th = s.tex.h;
+    const ya = Math.max(0, sy0 | 0), yb = Math.min(H - 1, floorY | 0);
+    for (let x = xa; x <= xb; x++) {
+      if (s.ty >= zbuf[x]) continue;
+      const tx = (((x - sx0) * tw / sw) | 0); if (tx < 0 || tx >= tw) continue;
+      const wOcc = winD[x] < s.ty;
+      let wds = 0, wlh = 0; if (wOcc) { wlh = H / winD[x]; wds = half - wlh / 2; }
+      for (let y = ya; y <= yb; y++) {
+        const ty = (((y - sy0) * th / sh) | 0); if (ty < 0 || ty >= th) continue;
+        const c = td[ty * tw + tx]; if ((c >>> 24) === 0) continue;
+        if (wOcc) { const wy = ((y - wds) * 64 / wlh) | 0; if (wy >= 0 && wy < 64) { const wa = winTex[x][wy * 64 + winTX[x]] >>> 24; if (wa > 200) continue; } }
+        buf[y * W + x] = shade(c, lr, lg, lb);
+      }
+    }
+  }
+  // window and board overlays
+  for (let x = 0; x < W; x++) {
+    if (winD[x] === Infinity) continue;
+    const wd = winD[x], lh = H / wd, ds = half - lh / 2, td = winTex[x], tx = winTX[x];
+    const hx = p.x + (dx + plx * (2 * x / W - 1)) * wd, hy = p.y + (dy + ply * (2 * x / W - 1)) * wd;
+    lightAt(hx, hy, pinside, x, wd);
+    const lr = LR, lg = LG, lb = LB;
+    const y0 = Math.max(0, ds | 0), y1 = Math.min(H - 1, (half + lh / 2) | 0), step = 64 / lh;
+    let ty = (y0 - ds) * step;
+    for (let y = y0; y <= y1; y++, ty += step) {
+      const c = td[((ty | 0) & 63) * 64 + tx], a = c >>> 24;
+      if (a === 0) continue;
+      const o = y * W + x;
+      if (a === 100) {
+        const g2 = shade(c, lr, lg, lb), b0 = buf[o];
+        const r = ((b0 & 255) * 0.65 + (g2 & 255) * 0.35), gg = (((b0 >> 8) & 255) * 0.65 + ((g2 >> 8) & 255) * 0.35), bb = (((b0 >> 16) & 255) * 0.65 + ((g2 >> 16) & 255) * 0.35);
+        buf[o] = 0xff000000 | (bb << 16) | (gg << 8) | r;
+      } else buf[o] = shade(c, lr, lg, lb);
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  drawWeapon();
+}
+function drawWeapon() {
+  const g = ctx, W = RW, H = RH, u = H / 240, w = S.weapon;
+  lightAt(S.p.x, S.p.y, playerInside(), W >> 1, 0.6);
+  const bright = clamp((LR + LG + LB) / 3 + (FL ? 0.25 : 0), 0.08, 1.2);
+  const bx = Math.cos(bob) * 5 * u * moveAmt, byy = Math.abs(Math.sin(bob)) * 5 * u * moveAmt;
+  const oy = byy + recoil * 9 * u + (reloadT > 0 ? 38 * u : 0);
+  g.save();
+  g.filter = `brightness(${bright.toFixed(2)})`;
+  if (S.inv.flashlight) {
+    const fx = W * 0.2 + bx * 0.6, fy = H - 34 * u + oy * 0.4;
+    g.fillStyle = '#6e5a49'; g.fillRect(fx - 12 * u, fy + 8 * u, 26 * u, 40 * u);
+    g.fillStyle = '#1d1f22'; g.fillRect(fx - 7 * u, fy - 22 * u, 14 * u, 40 * u); g.fillRect(fx - 9 * u, fy - 28 * u, 18 * u, 9 * u);
+    g.fillStyle = S.flashOn && S.flashCharge > 0 ? '#fff6d8' : '#4a4d52'; g.fillRect(fx - 7 * u, fy - 30 * u, 14 * u, 3 * u);
+  }
+  let muzzle = null;
+  const hand = (x, y, sc = 1) => { g.fillStyle = '#6e5a49'; g.fillRect(x - 13 * u * sc, y, 26 * u * sc, 46 * u); g.fillStyle = '#58473a'; g.fillRect(x - 13 * u * sc, y, 26 * u * sc, 5 * u); };
+  if (w === 'knife' || w === 'bat') {
+    const hx = W * 0.7 + bx, hy = H - 32 * u + oy;
+    const sw = swingT > 0 ? Math.sin((1 - swingT / 0.28) * Math.PI) : 0;
+    g.translate(hx, hy); g.rotate(-0.25 - sw * 1.1); g.translate(-sw * 30 * u, -sw * 10 * u);
+    if (w === 'knife') {
+      g.fillStyle = '#c9ccd0'; g.beginPath(); g.moveTo(-3 * u, -8 * u); g.lineTo(5 * u, -8 * u); g.lineTo(2 * u, -62 * u); g.closePath(); g.fill();
+      g.fillStyle = '#2a201a'; g.fillRect(-5 * u, -8 * u, 12 * u, 22 * u);
+    } else {
+      g.fillStyle = '#9a7247'; g.beginPath(); g.moveTo(-4 * u, 0); g.lineTo(4 * u, 0); g.lineTo(10 * u, -150 * u); g.lineTo(-8 * u, -150 * u); g.closePath(); g.fill();
+      g.fillStyle = '#7d5a36'; g.fillRect(-1 * u, -148 * u, 3 * u, 120 * u);
+      g.fillStyle = '#1e1e22'; g.fillRect(-5 * u, -12 * u, 10 * u, 26 * u);
+    }
+    hand(0, 0);
+  } else {
+    const cx = W * (w === 'pistol' ? 0.56 : 0.6) + bx, base = H + oy;
+    if (w === 'pistol') {
+      g.fillStyle = '#25272b'; g.fillRect(cx - 11 * u, base - 104 * u, 22 * u, 66 * u);
+      g.fillStyle = '#3a3d42'; g.fillRect(cx - 11 * u, base - 104 * u, 22 * u, 6 * u);
+      g.fillStyle = '#0d0e10'; g.fillRect(cx - 3 * u, base - 108 * u, 6 * u, 5 * u);
+      hand(cx - 6 * u, base - 44 * u, 1.2); hand(cx + 10 * u, base - 40 * u, 0.9);
+      muzzle = [cx, base - 110 * u];
+    } else {
+      const tipX = cx - 28 * u, tipY = base - 128 * u;
+      g.fillStyle = w === 'shotgun' ? '#2a2c30' : '#33302b';
+      g.beginPath(); g.moveTo(cx - 9 * u, base); g.lineTo(cx + 9 * u, base); g.lineTo(tipX + 4 * u, tipY); g.lineTo(tipX - 4 * u, tipY); g.closePath(); g.fill();
+      g.fillStyle = w === 'shotgun' ? '#6b4a2c' : '#5a3d22';
+      g.beginPath(); g.moveTo(cx - 13 * u, base - 30 * u); g.lineTo(cx + 9 * u, base - 30 * u); g.lineTo(cx - 6 * u, base - 72 * u); g.lineTo(cx - 20 * u, base - 72 * u); g.closePath(); g.fill();
+      if (w === 'rifle') { g.fillStyle = '#121315'; g.beginPath(); g.moveTo(cx - 14 * u, base - 46 * u); g.lineTo(cx + 2 * u, base - 46 * u); g.lineTo(cx - 12 * u, base - 92 * u); g.lineTo(cx - 22 * u, base - 92 * u); g.closePath(); g.fill(); }
+      hand(cx - 10 * u, base - 62 * u, 1.1); hand(cx + 14 * u, base - 26 * u, 1);
+      muzzle = [tipX, tipY - 2 * u];
+    }
+  }
+  g.restore();
+  if (flashT > 0 && muzzle) {
+    const [mx, my] = muzzle, r = (12 + Math.random() * 8) * u;
+    g.fillStyle = 'rgba(255,220,140,0.9)'; g.beginPath();
+    for (let i = 0; i < 10; i++) { const a = i / 10 * TAU, rr = i % 2 ? r * 0.45 : r; g.lineTo(mx + Math.cos(a) * rr, my + Math.sin(a) * rr); }
+    g.closePath(); g.fill(); g.fillStyle = '#fffbe8'; g.beginPath(); g.arc(mx, my, r * 0.35, 0, TAU); g.fill();
+  }
+}
+
+// ================= HUD =================
+const $ = id => document.getElementById(id);
+const PACK = [
+  ['money', 'Cash', ''], ['water', 'Water', 'G'], ['canned', 'Canned food', 'T'], ['medkit', 'First aid', 'H'],
+  ['batteries', 'Batteries', 'C'], ['boards', 'Barricade kits', 'B'], ['wood', 'Firewood', ''], ['propane', 'Propane', ''],
+  ['ammo9', '9mm', ''], ['shells', 'Shells', ''], ['ammo308', '.308', ''],
+];
+function setBar(id, v) { $('b-' + id).style.width = v + '%'; $('n-' + id).textContent = Math.round(v); $('b-' + id).closest('.bar').classList.toggle('low', v < 25); }
+function temp(t) { return `${t >= 0 ? '' : '−'}${Math.abs(t).toFixed(0)} °C`; }
+function updateHUD() {
+  const p = S.p, t = S.t;
+  $('h-day').textContent = `DAY ${dayOf(t) + 1} · ${DAYS[dayOf(t) % 7]}`;
+  $('h-time').textContent = fmtClock(t);
+  const cnt = $('h-count');
+  if (S.evacAt) { cnt.textContent = `Helicopter in ${fmtDur(S.evacAt - t)}`; cnt.className = 'count good'; }
+  else if (t < T_OB) { cnt.textContent = `Outbreak in ${fmtDur(T_OB - t)}`; cnt.className = 'count'; }
+  else { cnt.textContent = `Outbreak +${fmtDur(t - T_OB)} · ${S.zs.filter(z => !z.dead).length} infected near`; cnt.className = 'count bad'; }
+  $('h-speed').textContent = SCALES[S.scale].short;
+  $('wait').hidden = !waiting;
+  const to = tempOut(t);
+  $('e-out').textContent = temp(to); $('e-out').className = 'v ' + (to < 0 ? 'cold' : '');
+  $('e-in').textContent = temp(S.houseT); $('e-in').className = 'v ' + (S.houseT < 12 ? 'cold' : S.houseT > 19 ? 'hot' : '');
+  $('e-fire').textContent = S.fireH > 0 ? `${S.fireH.toFixed(1)} h · ${S.inv.wood} wood` : `cold · ${S.inv.wood} wood`;
+  $('e-heat').textContent = !S.inv.heater ? 'none' : `${S.heaterOn ? 'on' : 'off'} · ${S.heaterH.toFixed(1)} h · ${S.inv.propane} cyl`;
+  $('e-power').textContent = t < T_OB ? 'grid on' : 'out'; $('e-power').className = 'v ' + (t < T_OB ? 'good' : 'bad');
+  const op = openings(); $('e-open').textContent = op ? `${op} open` : 'sealed'; $('e-open').className = 'v ' + (op ? 'bad' : '');
+  setBar('hp', p.hp); setBar('food', p.food); setBar('water', p.water); setBar('warm', p.warm);
+  const w = WEAPONS[S.weapon];
+  $('g-wn').textContent = w.name;
+  $('g-ammo').innerHTML = w.melee ? '<small>melee</small>' : `${S.mag[S.weapon]} <small>/ ${S.inv[w.ammo]}${reloadT > 0 ? ' · reloading' : ''}</small>`;
+  $('g-flash').textContent = !S.inv.flashlight ? 'none' : `${S.flashOn ? 'on' : 'off'} · ${S.flashCharge.toFixed(1)} h · ${S.inv.batteries} packs`;
+  $('g-phone').textContent = `${Math.round(S.phone)}%${S.unread ? ` · ${S.unread} new` : ''}`;
+  $('g-phone').className = 'v ' + (S.phone < 15 ? 'bad' : '');
+  $('pack').innerHTML = '<div class="k" style="margin-bottom:4px">Supplies</div>' + PACK.map(([k, label, key]) => {
+    const v = S.inv[k], txt = k === 'money' ? '$' + v.toLocaleString('en-US') : v;
+    return `<div class="row${v ? '' : ' zero'}"><span>${key ? `<kbd>${key}</kbd> ` : ''}${label}</span><span class="v">${txt}</span></div>`;
+  }).join('');
+  const tg = (!ui && running) ? findTarget() : null, ht = hintFor(tg);
+  $('hint').hidden = !ht; $('hint').textContent = ht;
+  $('vignette').style.opacity = Math.min(1, hitFx * 0.9 + (p.hp < 30 ? 0.35 : 0));
+  $('frost').style.opacity = clamp((40 - p.warm) / 40, 0, 0.9);
+}
+
+// ================= overlays =================
+function show(id) { for (const o of ['title', 'pause', 'town', 'phone', 'end']) $(o).hidden = o !== id; ui = id; if (id && document.pointerLockElement) document.exitPointerLock(); }
+function hideAll() { show(null); }
+function storeStock(id) {
+  const it = ITEMS[id], prog = clamp(S.t / T_OB, 0, 1);
+  return Math.max(0, Math.floor(it.stock * (1 - 0.65 * prog)) - (S.bought[id] || 0));
+}
+function storePrice(id) { const m = 1 + 0.6 * clamp((S.t / HOUR - 8) / 36, 0, 1); return Math.round(ITEMS[id].price * m); }
+function ownsUnique(id) { return id === 'flashlight' ? S.inv.flashlight : id === 'heater' ? S.inv.heater : S.owned[id]; }
+function openTown() {
+  simTime(0.75 * HOUR, true);
+  S.trip = { store: null };
+  show('town'); renderTown();
+}
+function closeTown() {
+  S.trip = null; S.p.x = 16.5; S.p.y = 21.6; S.p.a = -Math.PI / 2;
+  hideAll();
+}
+function visitStore(id) {
+  if (S.trip.store === id) return;
+  if (S.t + 0.5 * HOUR + 0.75 * HOUR > T_OB) { toast('No time left for another store. Head home.', 'bad'); return; }
+  simTime(0.5 * HOUR, true); S.trip.store = id; renderTown();
+}
+function buy(id, n) {
+  const it = ITEMS[id];
+  for (let i = 0; i < n; i++) {
+    const price = storePrice(id);
+    if (storeStock(id) <= 0 || S.inv.money < price || (it.unique && ownsUnique(id))) break;
+    S.inv.money -= price; S.spent += price; S.bought[id] = (S.bought[id] || 0) + 1;
+    if (it.give) S.inv[it.give[0]] += it.give[1];
+    else if (id === 'flashlight') S.inv.flashlight = true;
+    else if (id === 'heater') S.inv.heater = true;
+    else S.owned[id] = true;
+  }
+  sfx.ding(); renderTown(); saveGame();
+}
+function renderTown() {
+  $('t-clock').textContent = `Day ${dayOf(S.t) + 1}, ${fmtClock(S.t)} · outbreak in ${fmtDur(T_OB - S.t)}`;
+  $('t-money').textContent = '$' + S.inv.money.toLocaleString('en-US');
+  $('t-stores').innerHTML = STORES.map(s => `<button class="sbtn${S.trip.store === s.id ? ' on' : ''}" data-store="${s.id}" type="button"><b>${s.name}</b><span class="small">${s.blurb}${S.trip.store === s.id ? ' · you are here' : ' · 30 min'}</span></button>`).join('');
+  const st = STORES.find(s => s.id === S.trip.store);
+  if (!st) { $('t-items').innerHTML = '<div class="closed">Pick a store. Every visit costs 30 minutes, so plan your route.</div>'; return; }
+  $('t-items').innerHTML = `<table><thead><tr><th>Item</th><th class="num">Price</th><th class="num">Left</th><th class="num">You have</th><th></th></tr></thead><tbody>` +
+    st.items.map(id => {
+      const it = ITEMS[id], stock = storeStock(id), price = storePrice(id), owned = it.unique && ownsUnique(id);
+      const have = it.unique ? (owned ? 'owned' : '—') : S.inv[it.give[0]];
+      const can = !owned && stock > 0 && S.inv.money >= price;
+      return `<tr><td><div class="nm">${it.name}</div><div class="ds">${it.desc}</div></td><td class="num">$${price}</td><td class="num">${stock ? stock : 'sold out'}</td><td class="num">${have}</td>` +
+        `<td class="num"><button class="buy" data-buy="${id}" data-n="1" type="button" ${can ? '' : 'disabled'}>${owned ? 'Owned' : 'Buy'}</button>${!it.unique ? ` <button class="buy" data-buy="${id}" data-n="5" type="button" ${can && stock >= 2 ? '' : 'disabled'}>×5</button>` : ''}</td></tr>`;
+    }).join('') + '</tbody></table>';
+}
+$('t-stores').addEventListener('click', e => { const b = e.target.closest('[data-store]'); if (b) visitStore(b.dataset.store); });
+$('t-items').addEventListener('click', e => { const b = e.target.closest('[data-buy]'); if (b && !b.disabled) buy(b.dataset.buy, +b.dataset.n); });
+$('b-home').onclick = () => { simTime(0.75 * HOUR, true); closeTown(); toast(`Home at ${fmtClock(S.t)}. Outbreak in ${fmtDur(T_OB - S.t)}.`); saveGame(); };
+
+function renderPhone() {
+  $('p-time').textContent = fmtClock(S.t);
+  $('p-batt').textContent = Math.round(S.phone) + '%';
+  const feed = $('p-feed');
+  if (S.phone <= 0) feed.innerHTML = '<div class="msg urgent">The phone is dead. Charge it with a battery pack.</div>';
+  else feed.innerHTML = S.msgs.slice().reverse().map(m => `<div class="msg${m.urgent ? ' urgent' : ''}"><span class="when">Day ${dayOf(m.t) + 1} · ${fmtClock(m.t)}</span>${m.text}</div>`).join('') || '<div class="msg">No alerts yet.</div>';
+  $('b-charge').disabled = S.inv.batteries <= 0 || S.phone > 95;
+  $('b-charge').textContent = `Charge · ${S.inv.batteries} battery packs`;
+  const evac = $('b-evac');
+  evac.hidden = !(S.t >= T_EVAC && !S.evacAt);
+  evac.disabled = S.phone < 5;
+}
+function openPhone() { S.unread = 0; S.phone = Math.max(0, S.phone - 0.5); show('phone'); renderPhone(); }
+$('b-charge').onclick = () => consume('charge');
+$('b-evac').onclick = () => {
+  if (S.phone < 5) return;
+  S.phone -= 5; S.evacAt = S.t + 0.75 * HOUR;
+  toast('Pickup confirmed. A helicopter is 45 minutes out. Stay alive.', 'good', 'Evac', 7000);
+  hideAll(); saveGame();
+};
+$('b-pclose').onclick = hideAll;
+
+function endGame(won) {
+  if (S.ended) return;
+  S.ended = won ? 'won' : 'lost'; waiting = false;
+  const hrs = Math.max(0, (S.t - T_OB) / HOUR);
+  const causes = { infected: 'The infected got to you.', cold: 'The cold got to you. The house was not warm enough.', starvation: 'You ran out of food.', dehydration: 'You ran out of water.' };
+  $('end-title').textContent = won ? 'Rescued' : 'You did not make it';
+  $('end-text').textContent = won
+    ? `The helicopter touches down in the yard and you run for it. You held out ${hrs.toFixed(0)} hours after the outbreak.`
+    : `${causes[S.cause] || 'You died.'} ${S.t >= T_OB ? `You held out ${hrs.toFixed(1)} hours after the outbreak.` : 'The outbreak had not even started.'}`;
+  $('end-stats').innerHTML = [
+    ['Infected killed', S.kills], ['Hours after outbreak', hrs.toFixed(1)], ['Money spent', '$' + S.spent.toLocaleString('en-US')],
+    ['Day reached', dayOf(S.t) + 1],
+  ].map(([k, v]) => `<div><span>${k}</span><b class="v">${v}</b></div>`).join('');
+  show('end');
+  try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+}
+
+// ================= save =================
+const SAVE_KEY = 'last48-save-v1';
+let saveClock = 0;
+function saveGame() { if (!S || S.ended) return; try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {} }
+function loadSave() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); return s && s.v === 1 && !s.ended ? s : null; } catch (e) { return null; } }
+
+// ================= input =================
+window.addEventListener('keydown', e => {
+  const k = e.code;
+  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(k) && !(e.target.closest && e.target.closest('button,input'))) e.preventDefault();
+  if (k === 'Escape') {
+    if (ui === 'phone') return hideAll();
+    if (ui === 'pause') return hideAll();
+    if (!ui && running) return show('pause');
+    return;
+  }
+  if (ui === 'phone' && k === 'KeyP') return hideAll();
+  if (ui || !running || S.ended) return;
+  if (e.repeat) { keys[k] = true; return; }
+  keys[k] = true;
+  switch (k) {
+    case 'Space': attack(); break;
+    case 'KeyE': use(false); break;
+    case 'KeyB': use(true); break;
+    case 'KeyR': startReload(); break;
+    case 'KeyF': toggleFlash(); break;
+    case 'KeyT': consume('eat'); break;
+    case 'KeyG': consume('drink'); break;
+    case 'KeyH': consume('heal'); break;
+    case 'KeyC': consume('charge'); break;
+    case 'KeyP': openPhone(); break;
+    case 'KeyZ': waiting ? stopWait() : startWait(); break;
+    case 'Digit1': case 'Digit2': case 'Digit3': case 'Digit4': case 'Digit5': selectWeapon(WEAPON_KEYS[+k.slice(5) - 1]); break;
+  }
+});
+window.addEventListener('keyup', e => { keys[e.code] = false; });
+window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+cv.addEventListener('mousedown', e => {
+  if (ui || !running) return;
+  if (!locked && cv.requestPointerLock) { try { const r = cv.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (err) {} }
+  if (e.button === 0) attack();
+});
+document.addEventListener('mousemove', e => { if (locked) mouseDX += e.movementX || 0; });
+document.addEventListener('pointerlockchange', () => {
+  const was = locked; locked = document.pointerLockElement === cv;
+  if (was && !locked && !ui && running && S && !S.ended) show('pause');
+});
+
+// ================= title & lifecycle =================
+let scaleIdx = 0;
+$('scale-opts').innerHTML = SCALES.map((s, i) => `<label class="opt"><input type="radio" name="scale" id="scale-${i}" value="${i}" ${i === 0 ? 'checked' : ''}> ${s.label}</label>`).join('');
+$('scale-opts').addEventListener('change', e => { scaleIdx = +e.target.value; });
+function begin(state) {
+  sfx.init();
+  S = state; running = true; waiting = false; reloadT = 0; atkCd = 0;
+  fieldClock = 0; hideAll();
+  if (S.t === 0 && S.msgs.length === 0) toast('Your car is out front. Drive to town (E at the car) and stock up before the outbreak.', '', 'Day 1', 8000);
+}
+$('b-new').onclick = () => begin(newState(scaleIdx));
+$('b-cont').onclick = () => { const s = loadSave(); if (s) begin(s); };
+$('b-resume').onclick = hideAll;
+$('b-restart').onclick = () => { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} running = false; S = newState(scaleIdx); $('b-cont').hidden = true; show('title'); };
+$('b-again').onclick = () => { running = false; S = newState(scaleIdx); $('b-cont').hidden = true; show('title'); };
+$('o-sound').onchange = e => { sfx.on = e.target.checked; };
+
+let last = performance.now(), hudClock = 0;
+function frame(now) {
+  const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now;
+  if (RW !== (clamp(Math.round(RH * (cv.clientWidth || 1) / (cv.clientHeight || 1)), 200, 640) & ~1)) resize();
+  if (running && !ui && !S.ended) {
+    updatePlayer(dt);
+    if (S.t >= T_OB) updateZombies(dt);
+    simTime(dt * (waiting ? WAIT_GPS : SCALES[S.scale].gps), false);
+    if (waiting) checkWait();
+    saveClock -= dt; if (saveClock <= 0) { saveGame(); saveClock = 15; }
+  }
+  render(now / 1000);
+  hudClock -= dt; if (hudClock <= 0) { updateHUD(); hudClock = 0.1; }
+  requestAnimationFrame(frame);
+}
+function boot(data) {
+  buildTextures(); resize();
+  S = newState(0);
+  if (data && data.S) { S = data.S; running = !!data.running; ui = null; hideAll(); if (!running) show('title'); }
+  else show('title');
+  if (loadSave()) $('b-cont').hidden = false;
+  updateHUD();
+  requestAnimationFrame(t => { last = t; frame(t); });
+}
+window.claude?.hot?.snapshot?.(() => ({ S, running }));
+window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
+})();
+</script>
