@@ -1620,6 +1620,7 @@ function applyGfx() {
 const C = (h) => new THREE.Color(h);
 const SKY = { dayTop: C(0x4f86c6), dayHor: C(0xc9d8e4), nightTop: C(0x02040c), nightHor: C(0x0d1424), duskHor: C(0xd88a5a), duskTop: C(0x34507e) };
 const tmpC = new THREE.Color(), tmpC2 = new THREE.Color(), tmpV = new THREE.Vector3();
+let fogIn = 0;
 function updateLighting(t, time) {
   const dl = daylight(t), h = hourOf(t), power = t < T_OB;
   const dusk = Math.max(0, 1 - Math.abs(dl - 0.45) * 2.4) * ((h > 15 || h < 9) ? 1 : 0);
@@ -1641,7 +1642,10 @@ function updateLighting(t, time) {
   L.sky.position.copy(camera.position);
   const snowy = snowAmount(t);
   scene.fog.color.copy(u.uHor.value);
-  scene.fog.near = 2 + 26 * dl - snowy * 4; scene.fog.far = 28 + 90 * dl - snowy * 30;
+  // indoors the air is clear: push the fog out past the walls, easing in and out at the door
+  fogIn += ((playerInside() ? 1 : 0) - fogIn) * 0.08;
+  const fNear = 2 + 26 * dl - snowy * 4, fFar = 28 + 90 * dl - snowy * 30;
+  scene.fog.near = fNear + (Math.max(fNear, 16) - fNear) * fogIn; scene.fog.far = fFar + (Math.max(fFar, 60) - fFar) * fogIn;
   renderer.toneMappingExposure = 1.0 + (1 - dl) * 0.45;
   const amb = power ? 0.2 : 0;
   for (const m of INTERIOR_MATS) m.emissiveIntensity = amb;
