@@ -1,6 +1,11 @@
 # Last 48 Hours
 
-A first-person zombie survival game that runs in the browser from a single file, `index.html`. Open it directly; there's no build step.
+A first-person zombie survival game that runs in the browser. There are two versions, each a single HTML file you open directly:
+
+- **`index.html`: 3D.** Built with [Three.js](https://threejs.org/) (loaded from a CDN), with real-time lighting and shadows, a full 3D house and yard, animated zombies, fireplace flames, snow, smoke, muzzle flashes and blood. You can look up and down, and headshots do double damage. The pause menu has a High/Low graphics setting, and the resolution drops automatically if the frame rate falls.
+- **`classic.html`: 2D raycaster.** The original version, now with 128 px textures, animated zombie sprites, distance fog, a flashlight beam, fire glow, falling snow and blood. It also lowers its resolution automatically on slower machines.
+
+Both versions share the same rules and the same saved-game format, but each keeps its own save.
 
 You have 48 in-game hours before the outbreak hits Hollis County. Drive to town, spend your $10,000 on weapons, ammo,
 food, water, batteries, barricade kits, firewood and propane, then hold your house against the infected until the
@@ -23,7 +28,7 @@ evacuation helicopters arrive.
 | Action | Key |
 | --- | --- |
 | Move · sprint | `WASD` · `Shift` |
-| Look | mouse (click the view to capture it) or `←` `→` |
+| Look | mouse (click the view to capture it) or `←` `→`; the 3D version also looks up and down |
 | Attack (hold for automatic) · reload · switch weapon | click or `Space` · `R` · `1`–`6` |
 | Scope (hunting rifle) | hold right-click, or `Q` to toggle |
 | Use (door, fireplace, heater, car) | `E` |
