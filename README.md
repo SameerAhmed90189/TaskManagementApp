@@ -2,7 +2,7 @@
 
 A first-person zombie survival game that runs in the browser from a single file, `index.html`. Open it directly; there's no build step.
 
-You have 48 in-game hours before the outbreak hits Hollis County. Drive to town, spend your $1,800 on weapons, ammo,
+You have 48 in-game hours before the outbreak hits Hollis County. Drive to town, spend your $10,000 on weapons, ammo,
 food, water, batteries, barricade kits, firewood and propane, then hold your house against the infected until the
 evacuation helicopters arrive.
 
@@ -14,6 +14,9 @@ evacuation helicopters arrive.
 - **Heat:** nights fall toward −15 °C. Keep the house warm with the fireplace (firewood, 3 h per bundle) and a propane heater (8 h per cylinder). Broken windows and open doors let the heat out.
 - **Batteries:** the flashlight uses a battery pack every 6 hours. The phone drains slowly and charges 40% per pack. You need a charged phone to read alerts and to call the evac helicopter at hour 120.
 - **Survival:** food, water, warmth and health. Run out of any of the first three and your health drops.
+- **Sleep:** press `E` at the bed in the bedroom and choose 1–12 hours. The sleep plays out in 10 real seconds, and the infected at the house will wake you.
+- **House:** two front windows, one each side of the front door, plus the front and back doors.
+- **Weapons:** kitchen knife, baseball bat, 9mm pistol (20 rounds, fast-firing), pump shotgun, semi-automatic hunting rifle with a scope, and a fully automatic assault rifle (30 rounds, 600 rounds/min).
 
 ## Controls
 
@@ -21,12 +24,14 @@ evacuation helicopters arrive.
 | --- | --- |
 | Move · sprint | `WASD` · `Shift` |
 | Look | mouse (click the view to capture it) or `←` `→` |
-| Attack · reload · switch weapon | click or `Space` · `R` · `1`–`5` |
+| Attack (hold for automatic) · reload · switch weapon | click or `Space` · `R` · `1`–`6` |
+| Scope (hunting rifle) | hold right-click, or `Q` to toggle |
 | Use (door, fireplace, heater, car) | `E` |
 | Board up a door or window | `B` |
 | Flashlight · phone | `F` · `P` |
 | Eat · drink · first aid · charge phone | `T` · `G` · `H` · `C` |
 | Wait (fast-forward) | `Z` |
+| Sleep | `E` at the bed |
 | Pause | `Esc` |
 
 Progress autosaves in the browser's local storage.
